@@ -5,7 +5,14 @@ import type { Hub } from './hub';
 /** Server pings every socket this often; one missed pong and the socket is dropped. */
 export const HEARTBEAT_MS = 30_000;
 
-export type LiveSocket = { beat(): void };
+export type LiveSocket = {
+  /** Heartbeat tick: ping, or terminate if the last ping got no pong. */
+  beat(): void;
+  /** Close with 1013 "try again later" (realtime is unavailable; the client should back off). */
+  drop(): void;
+};
+
+const TRY_AGAIN_LATER = 1013;
 
 const send = (socket: WebSocket, event: ServerEvent) => socket.send(JSON.stringify(event));
 
@@ -46,6 +53,9 @@ export function attachSocket(
   });
 
   return {
+    drop() {
+      socket.close(TRY_AGAIN_LATER, 'realtime unavailable');
+    },
     beat() {
       if (!alive) {
         socket.terminate();

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type Db } from '@consensus/db';
 import type { ServerEvent } from '@consensus/shared';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type App } from '../src/app';
 import { env } from '../src/env';
@@ -34,6 +35,7 @@ afterAll(async () => {
 async function connect() {
   const ws = new WebSocket(wsUrl);
   const events: ServerEvent[] = [];
+  const closed = new Promise<number>((resolve) => ws.addEventListener('close', (e) => resolve(e.code)));
   ws.addEventListener('message', (m) => events.push(JSON.parse(String(m.data)) as ServerEvent));
   await new Promise<void>((resolve, reject) => {
     ws.addEventListener('open', () => resolve());
@@ -46,7 +48,20 @@ async function connect() {
     send({ type: 'ping' });
     await until(() => events.filter((e) => e.type === 'pong').length > before);
   };
-  return { ws, events, send, sync, of: (type: string) => events.filter((e) => e.type === type) };
+  return { ws, events, send, sync, closed, of: (type: string) => events.filter((e) => e.type === type) };
+}
+
+/** Retries the handshake until the server accepts sockets again. */
+async function connectWhenBack(timeoutMs = 10_000) {
+  const start = Date.now();
+  for (;;) {
+    try {
+      return await connect();
+    } catch (err) {
+      if (Date.now() - start > timeoutMs) throw err;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
 }
 
 async function until(check: () => boolean, timeoutMs = 3000) {
@@ -169,4 +184,31 @@ describe('realtime /v1/ws', () => {
     await until(() => c.events.some((e) => e.type === 'counts.updated' && e.counts.changesToB === 1));
     c.ws.close();
   });
+
+  // Keep last: it knocks out the API's Redis subscriber.
+  it('when the Redis subscriber drops: sockets are closed, new ones refused, then service resumes', async () => {
+    const d = await makeDebate(db, await makeUser(db));
+    const c = await connect();
+    c.send({ type: 'subscribe', debateId: d });
+    await c.sync();
+
+    const admin = new Redis(redis.getConnectionUrl());
+    try {
+      // Kill the subscriber connection, then hold Redis paused so it can't come straight back.
+      await admin.pipeline().client('KILL', 'TYPE', 'pubsub').client('PAUSE', '1500', 'ALL').exec();
+      // 1013 = try again later: the client reconnects with backoff and polls meanwhile.
+      expect(await c.closed).toBe(1013);
+      await expect(connect()).rejects.toThrow('ws failed to open');
+
+      // Redis back: the subscriber resubscribes and sockets work again.
+      const f = await connectWhenBack();
+      f.send({ type: 'subscribe', debateId: d });
+      await f.sync();
+      expect((await vote(d, await makeUser(db), 'A')).statusCode).toBe(201);
+      await until(() => f.of('counts.updated').length === 1);
+      f.ws.close();
+    } finally {
+      admin.disconnect();
+    }
+  }, 20_000);
 });
