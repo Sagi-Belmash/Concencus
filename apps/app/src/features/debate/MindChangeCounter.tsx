@@ -26,13 +26,13 @@ export function MindChangeCounter({ toA, toB, labelA, labelB }: Props) {
   return (
     <View
       className="max-w-40 items-center justify-center rounded-2xl border border-border bg-surface px-4 py-3"
-      accessibilityLabel={`${net} ${net === 1 ? 'mind' : 'minds'} changed, ${towardText}`}
+      accessibilityLabel={`${net} ${net === 1 ? 'mind changer' : 'mind changers'}, ${towardText}`}
     >
       <Animated.Text className={`text-4xl font-extrabold ${color}`} style={{ transform: [{ scale }] }}>
         {net}
       </Animated.Text>
       <Text className="text-xs font-semibold uppercase text-muted">
-        {net === 1 ? 'mind changed' : 'minds changed'}
+        {net === 1 ? 'mind changer' : 'mind changers'}
       </Text>
       <Text
         className={`mt-1 text-center text-xs font-semibold ${color}`}
