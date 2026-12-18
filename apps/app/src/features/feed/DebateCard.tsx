@@ -1,6 +1,7 @@
 import type { DebateSummary } from '@consensus/shared';
 import { Pressable, Text, View } from 'react-native';
 import { SplitBar } from '../../components/SplitBar';
+import { hashtag } from '../../lib/hashtag';
 import { compactNumber, netMindShift, percentA, timeAgo } from '../../lib/format';
 import { statusLabel } from './status';
 
@@ -23,7 +24,7 @@ export function DebateCard({ debate, onPress }: Props) {
     >
       <View className="flex-row items-center gap-2">
         {debate.category ? (
-          <Text className="text-xs font-semibold uppercase text-muted">{debate.category.name}</Text>
+          <Text className="text-xs font-semibold text-primary">{hashtag(debate.category.name)}</Text>
         ) : null}
         <Text className="text-xs text-muted">· {timeAgo(debate.createdAt)}</Text>
         <View className="flex-1" />

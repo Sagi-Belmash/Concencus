@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { LinkifiedText } from '../../components/LinkifiedText';
 import { PostMenu } from '../moderation/PostMenu';
 import { timeAgo } from '../../lib/format';
+import { hashtag } from '../../lib/hashtag';
 
 type Props = { debate: DebateDetail };
 
@@ -38,7 +39,7 @@ export function DebateHeader({ debate }: Props) {
       </View>
       <View className="flex-row flex-wrap items-center gap-2">
         {debate.category && (
-          <Text className="text-xs font-semibold uppercase text-muted">{debate.category.name}</Text>
+          <Text className="text-xs font-semibold text-primary">{hashtag(debate.category.name)}</Text>
         )}
         {status && <Text className="text-xs font-semibold text-danger">{status}</Text>}
       </View>

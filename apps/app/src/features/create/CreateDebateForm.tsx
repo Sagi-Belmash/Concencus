@@ -12,7 +12,7 @@ import { useCreateDebate } from '../../hooks/useCreateDebate';
 import { useSimilar } from '../../hooks/useSimilar';
 import { DebateCard } from '../feed/DebateCard';
 import { buildPreview } from './buildPreview';
-import { CategoryPicker } from './CategoryPicker';
+import { HashtagPicker } from './HashtagPicker';
 import { DailyLimitNote } from './DailyLimitNote';
 import { EndDatePicker } from './EndDatePicker';
 import { SimilarBanner } from './SimilarBanner';
@@ -108,11 +108,11 @@ export function CreateDebateForm() {
         control={control}
         name="categoryId"
         render={({ field, fieldState }) => (
-          <CategoryPicker
+          <HashtagPicker
             categories={categories.data ?? []}
             value={field.value || undefined}
             onChange={field.onChange}
-            error={fieldState.error ? 'Pick a category' : undefined}
+            error={fieldState.error ? 'Add a hashtag' : undefined}
           />
         )}
       />
