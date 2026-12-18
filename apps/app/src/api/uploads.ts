@@ -1,9 +1,10 @@
-import type { ImageContentType, UploadResponse } from '@consensus/shared';
+import type { UploadBody, UploadResponse } from '@consensus/shared';
+import { prepareImage, type PickedImage } from '../media/prepareImage';
 import { api, ApiError, newIdempotencyKey } from './client';
 import { USE_MOCKS } from './config';
 import { respond } from './mock/respond';
 
-export function requestUpload(contentType: ImageContentType): Promise<UploadResponse> {
+export function requestUpload(body: UploadBody): Promise<UploadResponse> {
   if (USE_MOCKS) {
     return respond(() => ({
       uploadUrl: 'https://mock.invalid/upload',
@@ -11,14 +12,16 @@ export function requestUpload(contentType: ImageContentType): Promise<UploadResp
       expiresIn: 600,
     }));
   }
-  return api('POST', '/uploads', { body: { contentType } });
+  return api('POST', '/uploads', { body });
 }
 
-/** Presign, then PUT the local file to R2. Returns the imageKey for the post body. */
-export async function uploadImage(localUri: string, contentType: ImageContentType): Promise<string> {
-  const { uploadUrl, imageKey } = await requestUpload(contentType);
+/** Shrink + re-encode, presign, then PUT to R2. Returns the imageKey for the post body. */
+export async function uploadImage(image: PickedImage): Promise<string> {
+  const { uri, contentType, size } = await prepareImage(image);
+  const { uploadUrl, imageKey } = await requestUpload({ contentType, contentLength: size });
   if (USE_MOCKS) return imageKey;
-  const file = await fetch(localUri).then((r) => r.blob());
+  // The blob sets Content-Length, which must equal the presigned contentLength.
+  const file = await fetch(uri).then((r) => r.blob());
   const res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file });
   if (!res.ok) throw new ApiError('INTERNAL', 'Image upload failed', res.status);
   return imageKey;
