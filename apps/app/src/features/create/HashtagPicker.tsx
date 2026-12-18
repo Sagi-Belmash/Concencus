@@ -16,7 +16,7 @@ export function HashtagPicker({ categories, value, onChange, error }: Props) {
 
   return (
     <View className="gap-1.5">
-      <Text className="text-sm font-semibold text-fg">Hashtag</Text>
+      <Text className="text-sm font-semibold text-fg">Topic</Text>
       <View className={`flex-row flex-wrap items-center gap-2 rounded-xl border bg-bg px-3 py-2 ${error ? 'border-danger' : 'border-border'}`}>
         {selected ? (
           <View className="flex-row items-center gap-1 rounded-full bg-primary py-1 pe-1 ps-3">
@@ -35,10 +35,10 @@ export function HashtagPicker({ categories, value, onChange, error }: Props) {
           value={query}
           onChangeText={(t) => setQuery(t && !t.startsWith('#') ? `#${t}` : t)}
           onSubmitEditing={() => matches[0] && choose(matches[0])}
-          placeholder={selected ? 'Change hashtag' : '#topic'}
+          placeholder={selected ? 'Change topic' : '#topic'}
           autoCapitalize="none"
           autoCorrect={false}
-          accessibilityLabel="Hashtag"
+          accessibilityLabel="Topic"
           className="min-w-24 flex-1 py-0.5 text-base text-fg"
           style={{ writingDirection: 'auto' }}
         />
@@ -55,7 +55,7 @@ export function HashtagPicker({ categories, value, onChange, error }: Props) {
           </Pressable>
         ))}
         {query.length > 1 && matches.length === 0 ? (
-          <Text className="text-xs text-muted">No hashtag matches “{query}”. Pick one of the topics we have.</Text>
+          <Text className="text-xs text-muted">No topic matches “{query}”. Pick one of the topics we have.</Text>
         ) : null}
       </View>
       {error ? <Text className="text-xs text-danger">{error}</Text> : null}
