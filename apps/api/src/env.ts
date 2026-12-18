@@ -1,0 +1,21 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().default(3000),
+  DATABASE_URL: z.string().default('postgres://consensus:consensus@localhost:5432/consensus'),
+  REDIS_URL: z.string().default('redis://localhost:6379'),
+  CORS_ORIGIN: z.string().default('*'),
+  CLERK_SECRET_KEY: z.string().optional(),
+  CLERK_PUBLISHABLE_KEY: z.string().optional(),
+  R2_ACCOUNT_ID: z.string().optional(),
+  R2_ACCESS_KEY_ID: z.string().optional(),
+  R2_SECRET_ACCESS_KEY: z.string().optional(),
+  R2_BUCKET: z.string().optional(),
+  R2_PUBLIC_URL: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  SENTRY_DSN: z.string().optional(),
+});
+
+export type Env = z.infer<typeof schema>;
+export const env: Env = schema.parse(process.env);

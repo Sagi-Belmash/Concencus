@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.turbo/
+.DS_Store
+
+# env — never commit secrets
+.env
+.env.*
+!.env.example
+
+# expo
+.expo/
+web-build/
