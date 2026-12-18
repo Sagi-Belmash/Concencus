@@ -1,10 +1,10 @@
-import { Text, View } from 'react-native';
+import { ScrollView } from 'react-native';
+import { CreateDebateForm } from '../../src/features/create/CreateDebateForm';
 
-// Placeholder from the C1 scaffold — B1 owns this screen.
-export default function NewdebateScreen() {
+export default function NewDebateScreen() {
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>New debate</Text>
-    </View>
+    <ScrollView className="flex-1 bg-surface" contentContainerClassName="w-full max-w-3xl self-center p-4 pb-16" keyboardShouldPersistTaps="handled">
+      <CreateDebateForm />
+    </ScrollView>
   );
 }
