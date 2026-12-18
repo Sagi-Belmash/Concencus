@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import Fastify, { type FastifyRequest } from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -41,7 +42,11 @@ export async function buildApp(env: Env) {
   await app.register(redisPlugin, { url: env.REDIS_URL });
   // TODO(C2 integration): getUserKey: (req) => req.user?.id ?? null once plugins/auth.ts lands.
   // Until then the x-user-id stub (getUserId) keys signed-in requests; anonymous falls back to IP.
-  await app.register(rateLimitPlugin, { getUserKey: optionalUserId });
+  await app.register(rateLimitPlugin, {
+    getUserKey: optionalUserId,
+    // Tests share one IP (127.0.0.1) and maybe a local Redis: give each app its own counters.
+    nameSpace: env.NODE_ENV === 'test' ? `rl:test:${randomUUID()}:` : 'rl:',
+  });
 
   // All API routes live under /v1. Register new route files here.
   await app.register(

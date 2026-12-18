@@ -12,12 +12,13 @@ const limits: RateLimitConfig = {
   exempt: ['/v1/health'],
 };
 
-async function build(redisUrl: string): Promise<FastifyInstance> {
+async function build(redisUrl: string, nameSpace?: string): Promise<FastifyInstance> {
   const app = Fastify({ trustProxy: true });
   await app.register(errorsPlugin);
   await app.register(redisPlugin, { url: redisUrl });
   await app.register(rateLimitPlugin, {
     limits,
+    nameSpace,
     getUserKey: (req) => (typeof req.headers['x-user-id'] === 'string' ? req.headers['x-user-id'] : null),
   });
   await app.register(
@@ -84,6 +85,27 @@ describe('rate limit (redis up)', () => {
     expect(res.headers['retry-after']).toBeDefined();
     // Global bucket for the same user is untouched.
     expect((await app.inject({ method: 'GET', url: '/v1/feed', headers: { 'x-user-id': 'u2' } })).statusCode).toBe(200);
+  });
+});
+
+describe('rate limit nameSpace', () => {
+  let container: StartedRedisContainer;
+  beforeAll(async () => {
+    container = await new RedisContainer('redis:7-alpine').start();
+  }, CONTAINER_START_TIMEOUT_MS);
+  afterAll(() => container?.stop());
+
+  it('apps with different nameSpaces on one Redis keep separate counters', async () => {
+    const [a, b] = [await build(container.getConnectionUrl(), 'rl:a:'), await build(container.getConnectionUrl(), 'rl:b:')];
+    try {
+      const vote = (app: FastifyInstance) => app.inject({ method: 'POST', url: '/v1/debates/d1/stance' });
+      expect((await vote(a)).statusCode).toBe(200);
+      expect((await vote(a)).statusCode).toBe(429);
+      expect((await vote(b)).statusCode).toBe(200);
+    } finally {
+      await a.close();
+      await b.close();
+    }
   });
 });
 

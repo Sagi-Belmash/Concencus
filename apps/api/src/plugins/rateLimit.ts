@@ -53,6 +53,8 @@ export type RateLimitOptions = {
   /** Signed-in user id, or null. Integration: `(req) => req.user?.id ?? null`. */
   getUserKey: (req: FastifyRequest) => string | null;
   limits?: RateLimitConfig;
+  /** Redis key prefix. Tests pass a unique one per app so counters never leak between runs. */
+  nameSpace?: string;
 };
 
 export function rateLimitKey(req: FastifyRequest, getUserKey: RateLimitOptions['getUserKey']): string {
@@ -124,7 +126,7 @@ export const rateLimitPlugin = fp(async (app: FastifyInstance, opts: RateLimitOp
     max: limits.global.max,
     timeWindow: limits.global.timeWindow,
     redis: client,
-    nameSpace: 'rl:',
+    nameSpace: opts.nameSpace ?? 'rl:',
     skipOnError: true,
     // preHandler: runs after any auth hook, so req.user is set when we build the key.
     hook: 'preHandler',
