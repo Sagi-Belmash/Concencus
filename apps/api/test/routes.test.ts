@@ -93,7 +93,7 @@ describe('vote routes', () => {
     const d = await makeDebate(db, await makeUser(db));
     const author = await makeVoter(db, d, 'A');
     const arg = await makeArgument(db, { debateId: d, authorId: author, side: 'A' });
-    const u = await makeUser(db);
+    const u = await makeVoter(db, d, 'B');
     const url = `/v1/arguments/${arg}/reactions/helpful`;
     const put = await app.inject({ method: 'PUT', url, headers: headers(u, false) });
     expect(put.json()).toEqual({ argumentId: arg, helpfulCount: 1, markedHelpful: true });

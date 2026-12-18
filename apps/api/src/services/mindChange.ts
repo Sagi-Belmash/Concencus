@@ -7,6 +7,7 @@ import {
 } from '@consensus/shared';
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
+import { assertNotBlocked } from './blocks';
 import { assertDebateWritable, countsColumns, debateChangedMidWrite, isOpenDebate } from './debateGuard';
 import { publish } from './events';
 
@@ -59,7 +60,7 @@ export async function changeMind(
       const from = stance.side;
       const to = otherSide(from);
 
-      // 2. Credited post: visible, same debate, not mine, from the side I am switching to.
+      // 2. Credited post: visible, same debate, not mine, no block either way, from the side I am switching to.
       const [post] = await tx
         .select({ authorId: argumentsTable.authorId, authorSide: argumentsTable.authorSide })
         .from(argumentsTable)
@@ -72,6 +73,7 @@ export async function changeMind(
         );
       if (!post) throw new AppError('NOT_FOUND', 'Argument not found');
       if (post.authorId === userId) throw new AppError('CANNOT_CREDIT_OWN', 'You cannot credit your own post.');
+      await assertNotBlocked(tx, userId, post.authorId);
       if (post.authorSide !== to) {
         throw new AppError('WRONG_SIDE_CREDIT', 'Credit an argument from the side you are switching to.');
       }

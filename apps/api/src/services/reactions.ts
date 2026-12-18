@@ -1,16 +1,31 @@
-import { argumentsTable, reactions, type Db, type Tx } from '@consensus/db';
+import { argumentsTable, reactions, stances, type Db, type Tx } from '@consensus/db';
 import { AppError, type HelpfulResponse } from '@consensus/shared';
 import { and, eq, sql } from 'drizzle-orm';
+import { assertNotBlocked } from './blocks';
 import { assertDebateWritable } from './debateGuard';
 
 async function loadVisiblePost(tx: Tx, argumentId: string) {
   const [post] = await tx
-    .select({ debateId: argumentsTable.debateId })
+    .select({ debateId: argumentsTable.debateId, authorId: argumentsTable.authorId })
     .from(argumentsTable)
     .where(and(eq(argumentsTable.id, argumentId), eq(argumentsTable.status, 'visible')));
   if (!post) throw new AppError('NOT_FOUND', 'Argument not found');
   // Share lock: a close/lock waits for this reaction to commit (no update of the debate row here).
   await assertDebateWritable(tx, post.debateId, { lock: 'share' });
+  return post;
+}
+
+/**
+ * Marking needs a vote in the debate and no block between the two users (Dev 1 decision).
+ * Your own post is allowed. Unmarking is always allowed, so a reaction can be taken back.
+ */
+async function assertMayMark(tx: Tx, userId: string, post: { debateId: string; authorId: string }) {
+  const [stance] = await tx
+    .select({ side: stances.side })
+    .from(stances)
+    .where(and(eq(stances.userId, userId), eq(stances.debateId, post.debateId)));
+  if (!stance) throw new AppError('NO_STANCE', 'Vote first, then you can mark strong points.');
+  if (post.authorId !== userId) await assertNotBlocked(tx, userId, post.authorId);
 }
 
 /**
@@ -24,7 +39,8 @@ export async function setHelpful(
   const { userId, argumentId, on } = input;
 
   return db.transaction(async (tx) => {
-    await loadVisiblePost(tx, argumentId);
+    const post = await loadVisiblePost(tx, argumentId);
+    if (on) await assertMayMark(tx, userId, post);
 
     const changed = on
       ? await tx

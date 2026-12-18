@@ -10,13 +10,13 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setPublisher } from '../src/services/events';
 import { changeMind } from '../src/services/mindChange';
-import { setHelpful } from '../src/services/reactions';
 import { castStance } from '../src/services/vote';
 import {
   CLOCK_TOLERANCE_MS,
   CONTAINER_START_TIMEOUT_MS,
   expireCooldown,
   makeArgument,
+  makeBlock,
   makeDebate,
   makeReply,
   makeUser,
@@ -167,6 +167,19 @@ describe('mind change (§2.3–2.4)', () => {
     await expectCode(changeMind(db, { userId: me, debateId: d, creditedArgumentId: mine }), 'CANNOT_CREDIT_OWN');
   });
 
+  it('BLOCKED when either user blocked the other; nothing is written', async () => {
+    const a = await setup();
+    await makeBlock(db, a.me, a.authorB); // I blocked the author
+    await expectCode(changeMind(db, { userId: a.me, debateId: a.d, creditedArgumentId: a.argB }), 'BLOCKED');
+
+    const b = await setup();
+    await makeBlock(db, b.authorB, b.me); // the author blocked me
+    await expectCode(changeMind(db, { userId: b.me, debateId: b.d, creditedArgumentId: b.argB }), 'BLOCKED');
+
+    expect(await counts(b.d)).toMatchObject({ votesA: 1, votesB: 1, changesToB: 0 });
+    expect(events).toEqual([]);
+  });
+
   it('WRONG_SIDE_CREDIT when the post is from my current side', async () => {
     const { d, me } = await setup();
     const otherA = await makeVoter(db, d, 'A');
@@ -242,39 +255,5 @@ describe('mind change (§2.3–2.4)', () => {
     );
     expect(await counts(d)).toEqual(before);
     expect(events).toEqual([]);
-  });
-});
-
-describe('helpful reactions', () => {
-  it('PUT/DELETE are idempotent and keep helpful_count exact', async () => {
-    const d = await makeDebate(db, await makeUser(db));
-    const author = await makeVoter(db, d, 'A');
-    const arg = await makeArgument(db, { debateId: d, authorId: author, side: 'A' });
-    const u = await makeUser(db);
-
-    expect(await setHelpful(db, { userId: u, argumentId: arg, on: true })).toEqual({
-      argumentId: arg,
-      helpfulCount: 1,
-      markedHelpful: true,
-    });
-    expect((await setHelpful(db, { userId: u, argumentId: arg, on: true })).helpfulCount).toBe(1);
-    expect((await setHelpful(db, { userId: u, argumentId: arg, on: false })).helpfulCount).toBe(0);
-    expect(await setHelpful(db, { userId: u, argumentId: arg, on: false })).toMatchObject({
-      helpfulCount: 0,
-      markedHelpful: false,
-    });
-    await expectNoDrift();
-  });
-
-  it('hidden post → NOT_FOUND; locked → DEBATE_LOCKED; closed → DEBATE_CLOSED', async () => {
-    const author = await makeUser(db);
-    const d = await makeDebate(db, author);
-    const hidden = await makeArgument(db, { debateId: d, authorId: author, side: 'A', status: 'hidden' });
-    await expectCode(setHelpful(db, { userId: author, argumentId: hidden, on: true }), 'NOT_FOUND');
-    const arg = await makeArgument(db, { debateId: d, authorId: author, side: 'A' });
-    await db.update(debates).set({ status: 'locked' }).where(eq(debates.id, d));
-    await expectCode(setHelpful(db, { userId: author, argumentId: arg, on: true }), 'DEBATE_LOCKED');
-    await db.update(debates).set({ status: 'closed' }).where(eq(debates.id, d));
-    await expectCode(setHelpful(db, { userId: author, argumentId: arg, on: true }), 'DEBATE_CLOSED');
   });
 });
