@@ -60,6 +60,8 @@ function mockCreateDebate(body: CreateDebateBody): DebateDetail {
     myStance: null,
     nextMindChangeAt: null,
     editableUntil: new Date(now + EDIT_WINDOW_MS).toISOString(),
+    argumentCountA: 0,
+    argumentCountB: 0,
     labelsLocked: false,
     isMine: true,
     result: null,

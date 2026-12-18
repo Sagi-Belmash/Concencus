@@ -10,6 +10,7 @@ import { changeMind } from '../src/services/mindChange';
 import {
   CONTAINER_START_TIMEOUT_MS,
   makeArgument,
+  makeReply,
   makeBlock,
   makeCategory,
   makeDebate,
@@ -126,6 +127,23 @@ describe('GET /debates (feed)', () => {
 });
 
 describe('GET /debates/:id', () => {
+  it('per-side argument counts: top level, visible, blocks hidden for the viewer', async () => {
+    const d = await makeDebate(db, await makeUser(db));
+    const a1 = await makeVoter(db, d, 'A');
+    const a2 = await makeVoter(db, d, 'A');
+    const b = await makeVoter(db, d, 'B');
+    const argA = await makeArgument(db, { debateId: d, authorId: a1, side: 'A' });
+    await makeArgument(db, { debateId: d, authorId: a2, side: 'A' });
+    await makeArgument(db, { debateId: d, authorId: a1, side: 'A', status: 'hidden' });
+    await makeArgument(db, { debateId: d, authorId: b, side: 'B' });
+    await makeReply(db, { debateId: d, parentId: argA, authorId: b, side: 'B' });
+
+    expect(await get<DebateDetail>(`/v1/debates/${d}`)).toMatchObject({ argumentCountA: 2, argumentCountB: 1 });
+    const viewer = await makeUser(db);
+    await makeBlock(db, viewer, a2);
+    expect(await get<DebateDetail>(`/v1/debates/${d}`, viewer)).toMatchObject({ argumentCountA: 1, argumentCountB: 1 });
+  });
+
   it('returns counts and only the viewer’s own stance', async () => {
     const author = await makeUser(db);
     const d = await makeDebate(db, author);

@@ -11,6 +11,7 @@ export function useMindChange(debateId: string) {
   const qc = useQueryClient();
   const key = qk.debate(debateId);
   return useMutation({
+    mutationKey: qk.mindChangeMutation(debateId),
     mutationFn: ({ post, note, idempotencyKey }: MindChangeVars) =>
       postMindChange(debateId, { creditedArgumentId: post.id, note: note?.trim() || undefined }, idempotencyKey),
     onMutate: async ({ post }) => {
