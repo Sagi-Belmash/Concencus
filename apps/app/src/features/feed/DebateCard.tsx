@@ -57,7 +57,7 @@ export function DebateCard({ debate, onPress }: Props) {
       <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
         <Text className={`text-base font-extrabold ${shiftColor}`} numberOfLines={1} style={{ writingDirection: 'auto' }}>
           {shift.toward
-            ? `${compactNumber(shift.net)} ${shift.net === 1 ? 'mind' : 'minds'} changed toward ${shiftLabel}`
+            ? `${compactNumber(shift.net)} ${shift.net === 1 ? 'mind changer' : 'mind changers'} toward ${shiftLabel}`
             : 'No net mind change'}
         </Text>
         <Text className="text-sm text-muted">{compactNumber(votes)} votes</Text>

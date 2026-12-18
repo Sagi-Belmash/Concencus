@@ -33,7 +33,7 @@ export function ResultCard({ debate, result }: Props) {
       </View>
       <Text className={`text-base font-semibold ${shiftColor}`} style={{ writingDirection: 'auto' }}>
         {shift.toward
-          ? `${shift.net} ${shift.net === 1 ? 'mind' : 'minds'} changed toward ${shiftLabel}`
+          ? `${shift.net} ${shift.net === 1 ? 'mind changer' : 'mind changers'} toward ${shiftLabel}`
           : 'Minds changed evenly: no net shift'}
       </Text>
       {result.mostPersuasive && (
