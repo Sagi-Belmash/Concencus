@@ -71,13 +71,12 @@ describe('createArgument', () => {
     expect(created && 'argument' in created && created.argument).not.toHaveProperty('viewer');
   });
 
-  it('an image starts pending (no imageUrl until approved)', async () => {
+  it('an image is saved as ok (no automated moderation)', async () => {
     const d = await makeDebate(db, await makeUser(db));
     const me = await makeVoter(db, d, 'A');
     const post = await createArgument(db, { userId: me, debateId: d, body: 'pic', imageKey: `u/${me}/a1.jpg` });
-    expect(post.imageUrl).toBeNull();
     const [row] = await db.select().from(argumentsTable).where(eq(argumentsTable.id, post.id));
-    expect(row).toMatchObject({ imageKey: `u/${me}/a1.jpg`, imageStatus: 'pending' });
+    expect(row).toMatchObject({ imageKey: `u/${me}/a1.jpg`, imageStatus: 'ok' });
   });
 
   it('refuses closed, ended, locked and removed debates', async () => {

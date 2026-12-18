@@ -30,8 +30,9 @@ async function bumpArgumentCount(tx: Tx, debateId: string) {
   return counts;
 }
 
+/** No automated moderation (hackathon): images show at once; moderators hide the whole post. */
 const imageFields = (imageKey: string | undefined) =>
-  imageKey ? { imageKey, imageStatus: 'pending' as const } : { imageKey: null, imageStatus: null };
+  imageKey ? { imageKey, imageStatus: 'ok' as const } : { imageKey: null, imageStatus: null };
 
 /** After commit: load the post as the author sees it, then broadcast it without viewer flags. */
 async function announce(
