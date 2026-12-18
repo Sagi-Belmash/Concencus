@@ -44,7 +44,7 @@ export function patchPost(qc: QueryClient, debateId: string, id: string, fn: Pat
       ? { ...old, pages: old.pages.map((p) => ({ ...p, items: p.items.map((a) => (a.id === id ? fn(a) : a)) })) }
       : old,
   );
-  qc.setQueriesData<unknown>({ queryKey: REPLIES_ALL }, (old) => {
+  qc.setQueriesData<unknown>({ queryKey: REPLIES_ALL }, (old: unknown) => {
     if (isInfinite<RepliesPage>(old)) {
       return { ...old, pages: old.pages.map((p) => patchRepliesPage(p, id, fn)) };
     }

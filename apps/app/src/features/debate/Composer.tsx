@@ -1,0 +1,101 @@
+import type { ImageContentType } from '@consensus/shared';
+import { IMAGE_CONTENT_TYPES, LIMITS } from '@consensus/shared';
+import * as ImagePicker from 'expo-image-picker';
+import { useState } from 'react';
+import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import { errorText } from '../../api/errors';
+import { uploadImage } from '../../api/uploads';
+import { ActionButton } from './ActionButton';
+
+type Props = {
+  onSubmit: (body: string, imageKey?: string) => Promise<unknown>;
+  placeholder?: string;
+  submitLabel?: string;
+};
+
+type Picked = { uri: string; contentType: ImageContentType };
+
+const isImageType = (t: string | undefined | null): t is ImageContentType =>
+  !!t && (IMAGE_CONTENT_TYPES as readonly string[]).includes(t);
+
+function guessType(asset: ImagePicker.ImagePickerAsset): ImageContentType | null {
+  if (isImageType(asset.mimeType)) return asset.mimeType;
+  const ext = asset.uri.split('?')[0]?.split('.').pop()?.toLowerCase();
+  if (ext === 'png') return 'image/png';
+  if (ext === 'webp') return 'image/webp';
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  return asset.mimeType ? null : 'image/jpeg';
+}
+
+/** Text + at most one image. Used for arguments and replies. */
+export function Composer({ onSubmit, placeholder = 'Make your case…', submitLabel = 'Post' }: Props) {
+  const [body, setBody] = useState('');
+  const [image, setImage] = useState<Picked | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const trimmed = body.trim();
+
+  const pickImage = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    const asset = res.canceled ? undefined : res.assets[0];
+    if (!asset) return;
+    const contentType = guessType(asset);
+    if (!contentType) {
+      setError('Images must be JPEG, PNG or WebP.');
+      return;
+    }
+    setError(null);
+    setImage({ uri: asset.uri, contentType });
+  };
+
+  const submit = async () => {
+    if (!trimmed || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const imageKey = image ? await uploadImage(image.uri, image.contentType) : undefined;
+      await onSubmit(trimmed, imageKey);
+      setBody('');
+      setImage(null);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View className="gap-2 rounded-2xl border border-border bg-surface p-3">
+      <TextInput
+        value={body}
+        onChangeText={setBody}
+        placeholder={placeholder}
+        multiline
+        maxLength={LIMITS.body}
+        className="min-h-20 text-base text-fg"
+        style={{ writingDirection: 'auto', textAlignVertical: 'top' }}
+      />
+      {image && (
+        <View className="flex-row items-center gap-2">
+          <Image source={{ uri: image.uri }} className="h-16 w-16 rounded-lg" accessibilityLabel="Selected image" />
+          <Pressable onPress={() => setImage(null)} accessibilityRole="button">
+            <Text className="text-sm text-danger">Remove image</Text>
+          </Pressable>
+        </View>
+      )}
+      {error && <Text className="text-sm text-danger">{error}</Text>}
+      <View className="flex-row items-center gap-3">
+        {!image && (
+          <Pressable onPress={() => void pickImage()} accessibilityRole="button">
+            <Text className="text-sm font-semibold text-primary">Add image</Text>
+          </Pressable>
+        )}
+        <View className="flex-1" />
+        <Text className="text-xs text-muted">
+          {body.length}/{LIMITS.body}
+        </Text>
+        <ActionButton label={submitLabel} onPress={() => void submit()} disabled={!trimmed} loading={busy} />
+      </View>
+    </View>
+  );
+}
