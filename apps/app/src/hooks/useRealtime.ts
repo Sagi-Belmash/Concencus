@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { getSocketManager } from '../realtime/client';
 
 const noopSubscribe = () => () => {};
@@ -7,7 +7,8 @@ const notConnected = () => false;
 
 /**
  * Live updates for one debate over `/v1/ws`: counts, mind-change counter, new arguments, close.
- * Returns `connected`; while false the caller should poll (see useDebate).
+ * Returns `connected`: true once the server has confirmed this debate's subscription.
+ * While false (socket down, not yet confirmed, or over the per-socket cap) the caller should poll.
  * With EXPO_PUBLIC_USE_MOCKS=true there is no socket and `connected` stays false.
  */
 export function useRealtime(debateId: string): { connected: boolean } {
@@ -19,10 +20,7 @@ export function useRealtime(debateId: string): { connected: boolean } {
     return manager.subscribe(debateId);
   }, [manager, debateId]);
 
-  const connected = useSyncExternalStore(
-    manager ? manager.onStatus : noopSubscribe,
-    manager ? manager.isConnected : notConnected,
-    notConnected,
-  );
+  const isLive = useCallback(() => (manager ? manager.isLive(debateId) : false), [manager, debateId]);
+  const connected = useSyncExternalStore(manager ? manager.onStatus : noopSubscribe, isLive, notConnected);
   return { connected };
 }

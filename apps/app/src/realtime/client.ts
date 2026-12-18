@@ -39,8 +39,12 @@ export function getSocketManager(qc: QueryClient): SocketManager | null {
       url,
       createSocket: wrapWebSocket,
       onEvent: (e) => applyEvent(qc, e),
+      // Missed argument.created / mind.changed too: argument columns never poll, so refetch them as well.
       onResync: (ids) => {
-        for (const id of ids) void qc.invalidateQueries({ queryKey: qk.debate(id) });
+        for (const id of ids) {
+          void qc.invalidateQueries({ queryKey: qk.debate(id) });
+          void qc.invalidateQueries({ queryKey: qk.argumentsAll(id) });
+        }
       },
     });
     // Native: timers and sockets stall in the background; resync when the app is active again.

@@ -53,8 +53,6 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
   await app.register(redisPlugin, { url: env.REDIS_URL });
   // BullMQ queue + worker in this process (repeatables in jobs/registry.ts). Off in tests.
   await app.register(jobsPlugin, { redisUrl: env.REDIS_URL, enabled: env.NODE_ENV !== 'test' });
-  // WebSocket /v1/ws + Redis pub/sub for live debate updates (src/realtime).
-  await app.register(realtimePlugin, { redisUrl: env.REDIS_URL, enabled: deps.realtime ?? env.NODE_ENV !== 'test' });
   await app.register(authPlugin, { secretKey: env.CLERK_SECRET_KEY, jwtKey: env.CLERK_JWT_KEY, ...deps.auth });
   // Keys are per user (req.user is set by authPlugin's onRequest hook); anonymous requests skip replay.
   await app.register(idempotencyPlugin, { getUserKey: optionalUserId });
@@ -64,6 +62,9 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
     // Tests share one IP (127.0.0.1) and maybe a local Redis: give each app its own counters.
     nameSpace: env.NODE_ENV === 'test' ? `rl:test:${randomUUID()}:` : 'rl:',
   });
+  // WebSocket /v1/ws + Redis pub/sub for live debate updates (src/realtime).
+  // After rateLimitPlugin: the limiter attaches via onRoute, so routes registered before it are never limited.
+  await app.register(realtimePlugin, { redisUrl: env.REDIS_URL, enabled: deps.realtime ?? env.NODE_ENV !== 'test' });
 
   // All API routes live under /v1. Register new route files here.
   await app.register(

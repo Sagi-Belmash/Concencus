@@ -6,6 +6,7 @@ import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type App } from '../src/app';
 import { env } from '../src/env';
+import { MAX_SOCKETS_PER_IP } from '../src/realtime/plugin';
 import { COUNTS_THROTTLE_MS } from '../src/realtime/publisher';
 import { STUB_USER_HEADER } from '../src/services/currentUser';
 import { CONTAINER_START_TIMEOUT_MS, makeArgument, makeDebate, makeUser, startTestDb, type TestDb } from './testDb';
@@ -184,6 +185,21 @@ describe('realtime /v1/ws', () => {
     await until(() => c.events.some((e) => e.type === 'counts.updated' && e.counts.changesToB === 1));
     c.ws.close();
   });
+
+  it('the handshake route is rate limited', async () => {
+    const res = await app.inject({ method: 'GET', url: '/v1/ws' });
+    expect(res.headers['x-ratelimit-limit']).toBeDefined();
+  });
+
+  it(`refuses more than ${MAX_SOCKETS_PER_IP} open sockets per IP, and frees the slot on close`, async () => {
+    const open = await Promise.all(Array.from({ length: MAX_SOCKETS_PER_IP }, () => connect()));
+    await expect(connect()).rejects.toThrow('ws failed to open');
+    const first = open[0]!;
+    first.ws.close();
+    await first.closed;
+    const again = await connectWhenBack(3000);
+    for (const c of [...open.slice(1), again]) c.ws.close();
+  }, 20_000);
 
   // Keep last: it knocks out the API's Redis subscriber.
   it('when the Redis subscriber drops: sockets are closed, new ones refused, then service resumes', async () => {

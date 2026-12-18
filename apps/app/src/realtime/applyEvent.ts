@@ -34,7 +34,11 @@ export function applyEvent(qc: QueryClient, event: ServerEvent): void {
       return;
     case 'argument.created':
       // Columns are sorted server-side and carry per-viewer flags: refetch rather than splice.
+      // (A reply also changes its argument's reply count, so columns refetch for replies too.)
       void qc.invalidateQueries({ queryKey: qk.argumentsAll(event.debateId) });
+      // A reply: refresh open threads. A thread screen may be rooted at any ancestor (continue
+      // thread), so refresh every replies query; only mounted ones actually refetch.
+      if (event.argument.parentId) void qc.invalidateQueries({ queryKey: qk.repliesAll });
       return;
     case 'debate.closed':
       qc.setQueryData<DebateDetail>(key, (d) => (d ? { ...d, status: 'closed', result: event.result } : d));

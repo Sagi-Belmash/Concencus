@@ -85,6 +85,15 @@ describe('applyEvent', () => {
     expect(qc.getQueryState(qk.debate(D))!.isInvalidated).toBe(false);
   });
 
+  it('argument.created for a reply also refreshes open reply threads', () => {
+    const qc = client();
+    qc.setQueryData(qk.replies(ARG), { pages: [], pageParams: [] });
+    applyEvent(qc, { type: 'argument.created', debateId: D, argument: {} as never });
+    expect(qc.getQueryState(qk.replies(ARG))!.isInvalidated).toBe(false);
+    applyEvent(qc, { type: 'argument.created', debateId: D, argument: { parentId: ARG } as never });
+    expect(qc.getQueryState(qk.replies(ARG))!.isInvalidated).toBe(true);
+  });
+
   it('debate.closed flips status, sets the result, and refetches', () => {
     const qc = client();
     const result = { votesA: 1, votesB: 0, winner: 'A' as const, mindsChanged: 0, mostPersuasive: null, closedAt: 'x' };
