@@ -16,6 +16,7 @@ import { debateRoutes } from './routes/debates';
 import { healthRoutes } from './routes/health';
 import { accountRoutes } from './routes/account';
 import { userRoutes } from './routes/users';
+import { adminRoutes } from './routes/admin';
 import { blockRoutes } from './routes/blocks';
 import { reportRoutes } from './routes/reports';
 import { voteRoutes } from './routes/votes';
@@ -72,6 +73,7 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
       await v1.register(userRoutes);
       await v1.register(reportRoutes);
       await v1.register(blockRoutes);
+      await v1.register(adminRoutes);
     },
     { prefix: '/v1' },
   );
