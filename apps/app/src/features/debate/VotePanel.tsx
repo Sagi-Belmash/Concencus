@@ -43,12 +43,11 @@ export function VotePanel({ debate }: Props) {
     );
   }
 
-  const open = (side: Side) =>
-    requireAuth(() => {
-      if (keyRef.current?.side !== side) keyRef.current = { side, key: newIdempotencyKey() };
-      vote.reset();
-      setPicked(side);
-    });
+  const open = (side: Side) => {
+    if (keyRef.current?.side !== side) keyRef.current = { side, key: newIdempotencyKey() };
+    vote.reset();
+    setPicked(side);
+  };
   const confirm = () => {
     if (!picked || !keyRef.current) return;
     vote.mutate(
@@ -66,8 +65,8 @@ export function VotePanel({ debate }: Props) {
     <View className="gap-3 rounded-2xl border border-border bg-surface p-4">
       <Text className="text-base font-semibold text-fg">Where do you stand?</Text>
       <View className="flex-row gap-3">
-        <ActionButton label={debate.sideALabel} variant="sideA" onPress={() => open('A')} className="flex-1" />
-        <ActionButton label={debate.sideBLabel} variant="sideB" onPress={() => open('B')} className="flex-1" />
+        <ActionButton label={debate.sideALabel} variant="sideA" onPress={() => requireAuth(() => open('A'))} className="flex-1" />
+        <ActionButton label={debate.sideBLabel} variant="sideB" onPress={() => requireAuth(() => open('B'))} className="flex-1" />
       </View>
       <VoteConfirmSheet
         side={picked}

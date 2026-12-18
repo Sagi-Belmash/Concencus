@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthState } from '../src/auth';
 import { ClerkSignInForm } from '../src/auth/ClerkSignInForm';
 import { DemoSignIn } from '../src/auth/DemoSignIn';
+import { MisconfiguredBanner } from '../src/auth/MisconfiguredBanner';
 import { afterSignInPath } from '../src/auth/returnTo';
 
 export default function SignInScreen() {
@@ -21,6 +22,7 @@ export default function SignInScreen() {
           <Text className="text-3xl font-bold text-fg">Consensus</Text>
           <Text className="text-base text-muted">Sign in to vote, argue, and tell people when they changed your mind.</Text>
         </View>
+        <MisconfiguredBanner />
         {isMock ? <DemoSignIn /> : <ClerkSignInForm returnTo={returnTo} ssoCallback={ssoCallback} />}
       </ScrollView>
     </SafeAreaView>

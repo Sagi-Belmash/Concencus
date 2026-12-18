@@ -35,7 +35,10 @@ export async function voteRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/debates/:id/stance',
-    { schema: { params: idParamsSchema, body: stanceBodySchema, response: { 201: stanceResponseSchema } } },
+    {
+      config: { idempotent: true },
+      schema: { params: idParamsSchema, body: stanceBodySchema, response: { 201: stanceResponseSchema } },
+    },
     async (req, reply) => {
       const userId = getUserId(req);
       requireIdempotencyKey(req);
@@ -46,7 +49,10 @@ export async function voteRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/debates/:id/mind-change',
-    { schema: { params: idParamsSchema, body: mindChangeBodySchema, response: { 200: mindChangeResponseSchema } } },
+    {
+      config: { idempotent: true },
+      schema: { params: idParamsSchema, body: mindChangeBodySchema, response: { 200: mindChangeResponseSchema } },
+    },
     async (req) => {
       const userId = getUserId(req);
       requireIdempotencyKey(req);

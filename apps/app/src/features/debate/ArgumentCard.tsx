@@ -2,6 +2,7 @@ import type { Argument, DebateDetail } from '@consensus/shared';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
+import { useRequireAuth } from '../../auth';
 import { LinkifiedText } from '../../components/LinkifiedText';
 import { SideBadge } from '../../components/SideBadge';
 import { useHelpful } from '../../hooks/useHelpful';
@@ -20,6 +21,7 @@ type Props = {
 /** One argument or reply. Used by the debate page and the reply thread. */
 export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props) {
   const helpful = useHelpful(debate.id);
+  const requireAuth = useRequireAuth();
   const [crediting, setCrediting] = useState(false);
   const isOpen = debate.status === 'open';
   const sideLabel = post.authorSide === 'A' ? debate.sideALabel : debate.sideBLabel;
@@ -71,7 +73,7 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
             accessibilityRole="button"
             accessibilityState={{ selected: marked, disabled: !canMarkHelpful }}
             disabled={!canMarkHelpful}
-            onPress={() => helpful.mutate({ argumentId: post.id, on: !marked })}
+            onPress={() => requireAuth(() => helpful.mutate({ argumentId: post.id, on: !marked }))}
           >
             <Text className={`text-sm font-semibold ${marked ? 'text-primary' : 'text-muted'}`}>
               {marked ? '★' : '☆'} Strong point · {post.helpfulCount}
@@ -94,7 +96,7 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
         {canCredit && (
           <Pressable
             accessibilityRole="button"
-            onPress={() => setCrediting(true)}
+            onPress={() => requireAuth(() => setCrediting(true))}
             className={`items-center rounded-xl border-2 py-2 ${post.authorSide === 'A' ? 'border-sideA' : 'border-sideB'}`}
           >
             <Text className={`font-bold ${post.authorSide === 'A' ? 'text-sideA' : 'text-sideB'}`}>
