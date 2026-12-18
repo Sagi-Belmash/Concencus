@@ -1,6 +1,6 @@
-import { argumentsTable, debates, reconcileCounters, users, type Db } from '@consensus/db';
+import { argumentsTable, debates, reconcileCounters, users, type Db, type Tx } from '@consensus/db';
 import { isAppError, type ErrorCode } from '@consensus/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { changeMind } from '../src/services/mindChange';
@@ -22,8 +22,9 @@ const CONCURRENT_VOTERS = 100;
 const SAME_USER_ATTEMPTS = 10;
 /** X↔Y pairs crediting each other across two debates. */
 const CROSS_PAIRS = 40;
-/** Long enough for the write to pass the status check and block on the row lock. */
-const LOCK_WAIT_MS = 300;
+/** Max time to wait for the racing write to block on a row lock, and how often to check. */
+const LOCK_WAIT_TIMEOUT_MS = 10_000;
+const LOCK_POLL_MS = 20;
 
 let t: TestDb;
 let db: Db;
@@ -106,33 +107,53 @@ describe('concurrency', () => {
     expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
   }, CONCURRENCY_TEST_TIMEOUT_MS);
 
-  it('a debate closed mid-request rejects the write (vote, mind change)', async () => {
-    async function closeDuring(debateId: string, write: () => Promise<unknown>): Promise<ErrorCode | 'ok'> {
-      let locked!: () => void;
-      let release!: () => void;
-      const isLocked = new Promise<void>((r) => (locked = r));
-      const released = new Promise<void>((r) => (release = r));
-      // The "close job": holds the debate row, then closes it.
-      const closer = db.transaction(async (tx) => {
-        await tx.select({ id: debates.id }).from(debates).where(eq(debates.id, debateId)).for('update');
-        locked();
-        await released;
-        await tx.update(debates).set({ status: 'closed' }).where(eq(debates.id, debateId));
-      });
-      await isLocked;
-      const result = write().then(
-        () => 'ok' as const,
-        (e: unknown) => (isAppError(e) ? e.code : 'INTERNAL'),
+  /** Polls Postgres until some backend is blocked on a row lock (no fixed sleeps: no flakes). */
+  async function untilAWriteWaitsOnALock() {
+    const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      const [row] = await db.execute<{ n: number }>(
+        sql`select count(*)::int as n from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`,
       );
-      await sleep(LOCK_WAIT_MS);
-      release();
-      await closer;
-      return result;
+      if (row && row.n > 0) return;
+      await sleep(LOCK_POLL_MS);
     }
+    throw new Error('the racing write never blocked on a lock');
+  }
 
+  /**
+   * Runs `change` in a transaction that stays open (holding its row locks) while `write`
+   * starts, then commits it once `write` is blocked. `write` has passed its plain checks
+   * by then, and must notice the committed change.
+   */
+  async function raceWith(change: (tx: Tx) => Promise<unknown>, write: () => Promise<unknown>) {
+    let changed!: () => void;
+    let release!: () => void;
+    const isChanged = new Promise<void>((r) => (changed = r));
+    const released = new Promise<void>((r) => (release = r));
+    const other = db.transaction(async (tx) => {
+      await change(tx);
+      changed();
+      await released;
+    });
+    await isChanged;
+    const result = write().then(
+      () => 'ok' as const,
+      (e: unknown): ErrorCode | 'INTERNAL' => (isAppError(e) ? e.code : 'INTERNAL'),
+    );
+    await untilAWriteWaitsOnALock();
+    release();
+    await other;
+    return result;
+  }
+
+  const closeDebate = (debateId: string) => (tx: Tx) =>
+    tx.update(debates).set({ status: 'closed' }).where(eq(debates.id, debateId));
+
+  it('a debate closed mid-request rejects the write (vote, mind change)', async () => {
     const d = await makeDebate(db, await makeUser(db));
     const voter = await makeUser(db);
-    expect(await closeDuring(d, () => castStance(db, { userId: voter, debateId: d, side: 'A' }))).toBe(
+    expect(await raceWith(closeDebate(d), () => castStance(db, { userId: voter, debateId: d, side: 'A' }))).toBe(
       'DEBATE_CLOSED',
     );
 
@@ -141,9 +162,32 @@ describe('concurrency', () => {
     const arg = await makeArgument(db, { debateId: d2, authorId: author, side: 'B' });
     const me = await makeVoter(db, d2, 'A');
     expect(
-      await closeDuring(d2, () => changeMind(db, { userId: me, debateId: d2, creditedArgumentId: arg })),
+      await raceWith(closeDebate(d2), () => changeMind(db, { userId: me, debateId: d2, creditedArgumentId: arg })),
     ).toBe('DEBATE_CLOSED');
 
+    expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
+  }, CONCURRENCY_TEST_TIMEOUT_MS);
+
+  it('a post hidden by moderation mid-request gets no credit (NOT_FOUND)', async () => {
+    const d = await makeDebate(db, await makeUser(db));
+    const author = await makeVoter(db, d, 'B');
+    const arg = await makeArgument(db, { debateId: d, authorId: author, side: 'B' });
+    const me = await makeVoter(db, d, 'A');
+
+    // Moderation hide, in the agreed lock order: debate row first, then the argument.
+    const hide = async (tx: Tx) => {
+      await tx
+        .update(debates)
+        .set({ argumentCount: sql`${debates.argumentCount} - 1` })
+        .where(eq(debates.id, d));
+      await tx.update(argumentsTable).set({ status: 'hidden' }).where(eq(argumentsTable.id, arg));
+    };
+    expect(await raceWith(hide, () => changeMind(db, { userId: me, debateId: d, creditedArgumentId: arg }))).toBe(
+      'NOT_FOUND',
+    );
+
+    const [row] = await db.select().from(argumentsTable).where(eq(argumentsTable.id, arg));
+    expect(row!.persuadedCount).toBe(0);
     expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
   }, CONCURRENCY_TEST_TIMEOUT_MS);
 });

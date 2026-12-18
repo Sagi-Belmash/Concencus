@@ -126,11 +126,14 @@ export async function changeMind(
           nextAt: isoUtc(sql`${mindChanges.createdAt} + ${COOLDOWN}`),
         });
 
+      // Re-check `visible` here: moderation may have hidden the post since step 2.
+      // (No lock at step 2: that would take the argument before the debate row.)
       const [credited] = await tx
         .update(argumentsTable)
         .set({ persuadedCount: sql`${argumentsTable.persuadedCount} + 1` })
-        .where(eq(argumentsTable.id, creditedArgumentId))
+        .where(and(eq(argumentsTable.id, creditedArgumentId), eq(argumentsTable.status, 'visible')))
         .returning({ persuadedCount: argumentsTable.persuadedCount });
+      if (!credited) throw new AppError('NOT_FOUND', 'Argument not found');
 
       // Lock both user rows in id order first. Without this, X crediting Y in one debate while
       // Y credits X in another takes the rows in opposite order and deadlocks.
@@ -149,7 +152,7 @@ export async function changeMind(
         .set({ mindsChanged: sql`${users.mindsChanged} + 1` })
         .where(eq(users.id, userId));
 
-      if (!change || !credited) throw new Error('mind change: expected rows were not written');
+      if (!change) throw new Error('mind change: expected rows were not written');
       return { from, to, counts, change, creditedPersuadedCount: credited.persuadedCount };
     });
   } catch (err) {
