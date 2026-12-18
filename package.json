@@ -1,0 +1,30 @@
+{
+  "name": "consensus",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @consensus/api --filter @consensus/app dev",
+    "dev:api": "pnpm --filter @consensus/api dev",
+    "dev:app": "pnpm --filter @consensus/app dev",
+    "db:generate": "pnpm --filter @consensus/db db:generate",
+    "db:migrate": "pnpm --filter @consensus/db db:migrate",
+    "db:seed": "pnpm --filter @consensus/db db:seed",
+    "build:api": "pnpm --filter @consensus/api build",
+    "build:web": "pnpm --filter @consensus/app build:web",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
+}
