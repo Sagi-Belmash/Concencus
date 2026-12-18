@@ -1,5 +1,5 @@
 import { closeEndedDebates, type Db } from '@consensus/db';
-import type { Logger } from '../services/account';
+import type { JobLogger } from './types';
 import { getDebate } from '../services/debateDetail';
 import { publish } from '../services/events';
 
@@ -8,7 +8,7 @@ import { publish } from '../services/events';
  * pushes `debate.closed` with the result card to each debate's channel.
  * One failed event never stops the others; the status change is already durable.
  */
-export async function closeDebates(db: Db, log: Logger): Promise<{ closed: string[] }> {
+export async function closeDebates(db: Db, log: JobLogger): Promise<{ closed: string[] }> {
   const rows = await closeEndedDebates(db);
   const closed = rows.map((r) => r.id);
   for (const id of closed) {

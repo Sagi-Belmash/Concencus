@@ -1,19 +1,17 @@
-import type { Db } from '@consensus/db';
+import { refreshHotScores, type Db } from '@consensus/db';
 import type { Redis } from 'ioredis';
-import type { Logger } from '../services/account';
 import { closeDebates } from './closeDebates';
 import { purgeDeletedUsers } from './purgeDeletedUsers';
 import { reconcile } from './reconcile';
-import { refreshTrending } from './trending';
+import { MINUTE_MS, type JobLogger } from './types';
 import { detectVoteBursts } from './voteBurst';
 
-const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** What a job processor gets: the API's own db + logger (workers run inside the API process). */
 export type JobDeps = {
   db: Db;
-  log: Logger & { info: (obj: unknown, msg?: string) => void };
+  log: JobLogger;
   /** The API's shared client; jobs that need Redis skip (with a warning) when it is absent. */
   redis?: Redis;
 };
@@ -42,7 +40,7 @@ export const REPEATABLE_JOBS: readonly RepeatableJob[] = [
       return { erased: res.userIds.length, purged: res.purgedIds.length };
     },
   },
-  { name: 'trending-score', everyMs: 5 * MINUTE_MS, run: ({ db }) => refreshTrending(db) },
+  { name: 'trending-score', everyMs: 5 * MINUTE_MS, run: async ({ db }) => ({ updated: await refreshHotScores(db) }) },
   {
     name: 'close-ended-debates',
     everyMs: MINUTE_MS,

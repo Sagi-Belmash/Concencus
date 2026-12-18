@@ -2,7 +2,7 @@ import type { Db } from '@consensus/db';
 import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
-import type { Logger } from '../services/account';
+import { MINUTE_MS, type JobLogger } from './types';
 
 /**
  * Redis contract for C4's admin console:
@@ -17,13 +17,15 @@ export type VoteBurst = {
   debateId: string;
   /** New stances in the last `windowMs`. */
   recent: number;
-  /** Average new stances per window over the baseline period before it. */
+  /**
+   * Average new stances per window before the recent one, over min(debate age, baseline period),
+   * so a young debate is compared with its own launch traffic, not a mostly-empty 24 h.
+   */
   baseline: number;
   windowMs: number;
   detectedAt: string;
 };
 
-const MINUTE_MS = 60_000;
 const optsSchema = z.object({
   /** Fewer new stances than this in one window is never a burst. */
   VOTE_BURST_MIN: z.coerce.number().int().positive().default(30),
@@ -51,24 +53,27 @@ export function burstOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): Burst
 export async function detectVoteBursts(
   db: Db,
   redis: Redis,
-  log: Logger,
+  log: JobLogger,
   opts: BurstOptions = burstOptionsFromEnv(),
 ): Promise<VoteBurst[]> {
   const win = sql`make_interval(secs => ${opts.windowMs / 1000})`;
   const base = sql`make_interval(secs => ${opts.baselineMs / 1000})`;
-  const rows = await db.execute<{ id: string; recent: number; prior: number }>(sql`
-    select debate_id as id,
-      count(*) filter (where created_at > now() - ${win})::int as recent,
-      count(*) filter (where created_at <= now() - ${win})::int as prior
-    from stances
-    where created_at > now() - ${base}
-    group by debate_id
-    having count(*) filter (where created_at > now() - ${win}) >= ${opts.min}`);
+  const rows = await db.execute<{ id: string; recent: number; prior: number; span_sec: number }>(sql`
+    select s.debate_id as id,
+      count(*) filter (where s.created_at > now() - ${win})::int as recent,
+      count(*) filter (where s.created_at <= now() - ${win})::int as prior,
+      extract(epoch from least(now() - d.created_at, ${base}))::float8 as span_sec
+    from stances s
+    join debates d on d.id = s.debate_id
+    where s.created_at > now() - ${base}
+    group by s.debate_id, d.created_at
+    having count(*) filter (where s.created_at > now() - ${win}) >= ${opts.min}`);
 
-  const priorWindows = Math.max(1, (opts.baselineMs - opts.windowMs) / opts.windowMs);
   const detectedAt = new Date().toISOString();
   const bursts: VoteBurst[] = [];
   for (const r of rows) {
+    // Windows before the recent one, within the debate's lifetime (floor 1).
+    const priorWindows = Math.max(1, (r.span_sec * 1000 - opts.windowMs) / opts.windowMs);
     const baseline = r.prior / priorWindows;
     if (r.recent < opts.ratio * baseline) continue;
     const burst = { debateId: r.id, recent: r.recent, baseline, windowMs: opts.windowMs, detectedAt };

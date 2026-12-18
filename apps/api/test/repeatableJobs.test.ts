@@ -156,6 +156,25 @@ describe('vote-burst', () => {
     expect(await db.select().from(stances).where(eq(stances.debateId, steady))).toHaveLength(8);
   });
 
+  it('compares a young debate with its own launch traffic, not a mostly empty 24 h', async () => {
+    const age = async (id: string, hours: number) =>
+      db.execute(sql`update debates set created_at = now() - make_interval(hours => ${hours}) where id = ${id}`);
+    // Same traffic on both: 22 votes 30 min ago, then 6 in the last window.
+    const young = await makeDebate(db, await makeUser(db));
+    const old = await makeDebate(db, await makeUser(db));
+    await age(young, 1);
+    await age(old, 48);
+    for (const d of [young, old]) {
+      await votes(d, 22, 30 * 60);
+      await votes(d, 6);
+    }
+    const ids = (await detectVoteBursts(db, redis, log, opts)).map((b) => b.debateId);
+    // Young: 22 votes over 11 prior windows → baseline 2; 6 < 5 × 2, normal launch traffic.
+    expect(ids).not.toContain(young);
+    // Old: the same 22 spread over 287 prior windows → baseline ≈ 0.08; 6 is a burst.
+    expect(ids).toContain(old);
+  });
+
   it('skips with a warning when the job has no Redis client', async () => {
     await expect(run('vote-burst', { db, log })).resolves.toEqual({ flagged: 0 });
     expect(log.warn).toHaveBeenCalledWith({}, expect.stringContaining('no redis'));
