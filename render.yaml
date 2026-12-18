@@ -5,7 +5,8 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    buildCommand: npm i -g pnpm@10.34.10 && pnpm i --frozen-lockfile
+    # Free plan has no preDeployCommand, so migrations run during the build.
+    buildCommand: npm i -g pnpm@10.34.10 && pnpm i --frozen-lockfile && pnpm db:migrate
     startCommand: pnpm --filter @consensus/api start
     healthCheckPath: /v1/health
     envVars:
