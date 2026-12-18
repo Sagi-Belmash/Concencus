@@ -4,9 +4,10 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CLOSED_PENDING_KEY } from '../src/jobs/closeDebates';
 import { runJob } from '../src/jobs/queue';
 import { REPEATABLE_JOBS, type JobDeps } from '../src/jobs/registry';
-import { anomalyKey, burstOptionsFromEnv, detectVoteBursts } from '../src/jobs/voteBurst';
+import { anomalyKey, burstOptionsFromEnv, DEFAULT_BURST_OPTIONS, detectVoteBursts } from '../src/jobs/voteBurst';
 import { setPublisher } from '../src/services/events';
 import {
   CONTAINER_START_TIMEOUT_MS,
@@ -57,6 +58,18 @@ describe('trending-score', () => {
     expect(res.updated).toBeGreaterThanOrEqual(1);
     expect((await debateRow(d)).hotScore).toBeGreaterThan(0);
   });
+
+  it('keeps decaying closed and locked debates so they never climb Trending', async () => {
+    const author = await makeUser(db);
+    const closed = await makeDebate(db, author, { status: 'closed' });
+    const locked = await makeDebate(db, author, { status: 'locked' });
+    // Stale peak scores, as if frozen at the moment they closed / were locked.
+    await db.update(debates).set({ hotScore: 5 }).where(eq(debates.id, closed));
+    await db.update(debates).set({ hotScore: 5 }).where(eq(debates.id, locked));
+    await run('trending-score');
+    expect((await debateRow(closed)).hotScore).toBeLessThan(5);
+    expect((await debateRow(locked)).hotScore).toBeLessThan(5);
+  });
 });
 
 describe('close-ended-debates', () => {
@@ -87,6 +100,30 @@ describe('close-ended-debates', () => {
     expect(again.closed).not.toContain(ended);
     expect(events.filter((e) => e.event.type === 'debate.closed' && e.debateId === ended)).toHaveLength(0);
   });
+
+  it('closes a locked debate at ends_at too', async () => {
+    const d = await makeDebate(db, await makeUser(db), { status: 'locked' });
+    await db.execute(sql`update debates set ends_at = now() - interval '1 second' where id = ${d}`);
+    const res = (await run('close-ended-debates')) as { closed: string[] };
+    expect(res.closed).toContain(d);
+    expect((await debateRow(d)).status).toBe('closed');
+    expect(events.some((e) => e.debateId === d && e.event.type === 'debate.closed')).toBe(true);
+  });
+
+  it('retries debate.closed for ids left pending by an earlier run, then clears them', async () => {
+    // As if the last run flipped the status, then crashed before publishing.
+    const d = await makeDebate(db, await makeUser(db), { status: 'closed' });
+    await redis.sadd(CLOSED_PENDING_KEY, d);
+
+    const res = (await run('close-ended-debates')) as { closed: string[] };
+    expect(res.closed).not.toContain(d);
+    expect(events.filter((e) => e.debateId === d && e.event.type === 'debate.closed')).toHaveLength(1);
+    expect(await redis.sismember(CLOSED_PENDING_KEY, d)).toBe(0);
+
+    events.length = 0;
+    await run('close-ended-debates');
+    expect(events.filter((e) => e.debateId === d)).toHaveLength(0);
+  });
 });
 
 describe('reconcile-counters', () => {
@@ -114,7 +151,9 @@ describe('reconcile-counters', () => {
 });
 
 describe('vote-burst', () => {
-  const opts = { ...burstOptionsFromEnv({}), min: 5, ratio: 5 };
+  const opts = { ...DEFAULT_BURST_OPTIONS, min: 5, ratio: 5 };
+  const age = async (id: string, hours: number) =>
+    db.execute(sql`update debates set created_at = now() - make_interval(hours => ${hours}) where id = ${id}`);
 
   async function votes(debateId: string, n: number, agoSec = 0) {
     for (let i = 0; i < n; i++) {
@@ -129,6 +168,7 @@ describe('vote-burst', () => {
 
   it('flags a burst in Redis with a TTL and a warn log', async () => {
     const d = await makeDebate(db, await makeUser(db));
+    await age(d, 1);
     await votes(d, 6);
     const bursts = await detectVoteBursts(db, redis, log, opts);
     expect(bursts.map((b) => b.debateId)).toContain(d);
@@ -147,7 +187,9 @@ describe('vote-burst', () => {
     expect(bursts.map((b) => b.debateId)).not.toContain(quiet);
     expect(await redis.exists(anomalyKey(quiet))).toBe(0);
 
+    // Aged 1 h, so only baselineMs (10 min → 1 prior window) can make the baseline 2.
     const steady = await makeDebate(db, await makeUser(db));
+    await age(steady, 1);
     await votes(steady, 6);
     await votes(steady, 2, opts.windowMs / 1000 + 60);
     const res = await detectVoteBursts(db, redis, log, { ...opts, baselineMs: opts.windowMs * 2 });
@@ -157,8 +199,6 @@ describe('vote-burst', () => {
   });
 
   it('compares a young debate with its own launch traffic, not a mostly empty 24 h', async () => {
-    const age = async (id: string, hours: number) =>
-      db.execute(sql`update debates set created_at = now() - make_interval(hours => ${hours}) where id = ${id}`);
     // Same traffic on both: 22 votes 30 min ago, then 6 in the last window.
     const young = await makeDebate(db, await makeUser(db));
     const old = await makeDebate(db, await makeUser(db));
@@ -173,6 +213,33 @@ describe('vote-burst', () => {
     expect(ids).not.toContain(young);
     // Old: the same 22 spread over 287 prior windows → baseline ≈ 0.08; 6 is a burst.
     expect(ids).toContain(old);
+  });
+
+  it('never flags a debate younger than two windows (no baseline yet)', async () => {
+    const fresh = await makeDebate(db, await makeUser(db));
+    await votes(fresh, 40);
+    const ids = (await detectVoteBursts(db, redis, log, opts)).map((b) => b.debateId);
+    expect(ids).not.toContain(fresh);
+  });
+
+  it('still logs and returns every burst when the Redis write fails', async () => {
+    const a = await makeDebate(db, await makeUser(db));
+    const b = await makeDebate(db, await makeUser(db));
+    for (const d of [a, b]) {
+      await age(d, 1);
+      await votes(d, 6);
+    }
+    const broken = { set: () => Promise.reject(new Error('redis down')) } as unknown as Redis;
+    const ids = (await detectVoteBursts(db, broken, log, opts)).map((x) => x.debateId);
+    expect(ids).toEqual(expect.arrayContaining([a, b]));
+    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ debateId: b }), expect.any(String));
+    expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ debateId: a }), expect.any(String));
+  });
+
+  it('falls back to defaults on a bad VOTE_BURST_* env value instead of failing every run', () => {
+    expect(burstOptionsFromEnv({ VOTE_BURST_MIN: '' }, log)).toEqual(DEFAULT_BURST_OPTIONS);
+    expect(log.error).toHaveBeenCalledWith(expect.anything(), expect.stringContaining('VOTE_BURST'));
+    expect(burstOptionsFromEnv({ VOTE_BURST_MIN: '7' }).min).toBe(7);
   });
 
   it('skips with a warning when the job has no Redis client', async () => {

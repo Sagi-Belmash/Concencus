@@ -2,7 +2,7 @@ import type { Db } from '@consensus/db';
 import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
-import { MINUTE_MS, type JobLogger } from './types';
+import { MINUTE_MS, withTimeout, type JobLogger } from './types';
 
 /**
  * Redis contract for C4's admin console:
@@ -38,8 +38,7 @@ const optsSchema = z.object({
 
 export type BurstOptions = { min: number; ratio: number; windowMs: number; baselineMs: number; ttlSec: number };
 
-export function burstOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): BurstOptions {
-  const o = optsSchema.parse(env);
+function toOptions(o: z.infer<typeof optsSchema>): BurstOptions {
   return {
     min: o.VOTE_BURST_MIN,
     ratio: o.VOTE_BURST_RATIO,
@@ -49,12 +48,29 @@ export function burstOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): Burst
   };
 }
 
-/** Flags debates whose new-stance count in the last window is >= min and >= ratio × baseline. */
+export const DEFAULT_BURST_OPTIONS: BurstOptions = toOptions(optsSchema.parse({}));
+
+/**
+ * Read once at boot (jobs plugin), not on every run. A bad `VOTE_BURST_*` value (e.g. a blank
+ * `VOTE_BURST_MIN=` → 0) logs an error and falls back to the defaults, so detection keeps running.
+ */
+export function burstOptionsFromEnv(env: NodeJS.ProcessEnv = process.env, log?: JobLogger): BurstOptions {
+  const parsed = optsSchema.safeParse(env);
+  if (parsed.success) return toOptions(parsed.data);
+  log?.error({ issues: parsed.error.issues }, 'vote-burst: invalid VOTE_BURST_* env; using defaults');
+  return DEFAULT_BURST_OPTIONS;
+}
+
+/**
+ * Flags debates whose new-stance count in the last window is >= min and >= ratio × baseline.
+ * Debates younger than two windows are skipped: with no full prior window there is no
+ * baseline, and every busy launch would look like a burst.
+ */
 export async function detectVoteBursts(
   db: Db,
   redis: Redis,
   log: JobLogger,
-  opts: BurstOptions = burstOptionsFromEnv(),
+  opts: BurstOptions = DEFAULT_BURST_OPTIONS,
 ): Promise<VoteBurst[]> {
   const win = sql`make_interval(secs => ${opts.windowMs / 1000})`;
   const base = sql`make_interval(secs => ${opts.baselineMs / 1000})`;
@@ -72,13 +88,20 @@ export async function detectVoteBursts(
   const detectedAt = new Date().toISOString();
   const bursts: VoteBurst[] = [];
   for (const r of rows) {
-    // Windows before the recent one, within the debate's lifetime (floor 1).
-    const priorWindows = Math.max(1, (r.span_sec * 1000 - opts.windowMs) / opts.windowMs);
+    const spanMs = r.span_sec * 1000;
+    if (spanMs < 2 * opts.windowMs) continue;
+    // Windows before the recent one, within the debate's lifetime (>= 1 after the age check).
+    const priorWindows = (spanMs - opts.windowMs) / opts.windowMs;
     const baseline = r.prior / priorWindows;
     if (r.recent < opts.ratio * baseline) continue;
     const burst = { debateId: r.id, recent: r.recent, baseline, windowMs: opts.windowMs, detectedAt };
-    await redis.set(anomalyKey(r.id), JSON.stringify(burst), 'EX', opts.ttlSec);
+    // Log first, so a Redis failure never hides a burst; one failed write never stops the rest.
     log.warn(burst, 'vote-burst: unusual vote burst on debate');
+    try {
+      await withTimeout(redis.set(anomalyKey(r.id), JSON.stringify(burst), 'EX', opts.ttlSec));
+    } catch (err) {
+      log.error({ err, debateId: r.id }, 'vote-burst: could not store anomaly flag');
+    }
     bursts.push(burst);
   }
   return bursts;
