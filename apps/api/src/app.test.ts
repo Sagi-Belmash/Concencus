@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildApp } from './app.js';
-import { env } from './env.js';
+import { buildApp } from './app';
+import { env } from './env';
 
 const app = await buildApp({ ...env, NODE_ENV: 'test' });
 afterAll(() => app.close());

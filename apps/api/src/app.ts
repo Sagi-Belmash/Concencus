@@ -1,11 +1,11 @@
 import cors from '@fastify/cors';
 import Fastify from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
-import type { Env } from './env.js';
-import { dbPlugin } from './plugins/db.js';
-import { errorsPlugin } from './plugins/errors.js';
-import { redisPlugin } from './plugins/redis.js';
-import { healthRoutes } from './routes/health.js';
+import type { Env } from './env';
+import { dbPlugin } from './plugins/db';
+import { errorsPlugin } from './plugins/errors';
+import { redisPlugin } from './plugins/redis';
+import { healthRoutes } from './routes/health';
 
 export async function buildApp(env: Env) {
   const app = Fastify({
