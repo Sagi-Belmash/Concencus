@@ -6,6 +6,7 @@ import { dbPlugin } from './plugins/db';
 import { errorsPlugin } from './plugins/errors';
 import { redisPlugin } from './plugins/redis';
 import { healthRoutes } from './routes/health';
+import { accountRoutes } from './routes/account';
 import { voteRoutes } from './routes/votes';
 
 export async function buildApp(env: Env) {
@@ -30,6 +31,7 @@ export async function buildApp(env: Env) {
     async (v1) => {
       await v1.register(healthRoutes);
       await v1.register(voteRoutes);
+      await v1.register(accountRoutes);
     },
     { prefix: '/v1' },
   );
