@@ -20,21 +20,21 @@ export default function AdminActionsScreen() {
         data={items}
         keyExtractor={(a) => a.id}
         renderItem={({ item }) => <ActionRow action={item} />}
-        ListHeaderComponent={
-          <View className="pb-2">
-            <AdminNav current="log" />
-          </View>
-        }
         ListEmptyComponent={<Text className="text-muted">No actions yet.</Text>}
         onEndReached={() => q.hasNextPage && !q.isFetchingNextPage && void q.fetchNextPage()}
-        contentContainerClassName="mx-auto w-full max-w-3xl p-4"
+        className="flex-1"
+        contentContainerClassName="mx-auto w-full max-w-3xl px-4 pb-4"
       />
     );
   };
 
+  // Nav sits outside the list so it stays visible while loading or on error.
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
       <ScreenHeader title="Audit log" />
+      <View className="mx-auto w-full max-w-3xl px-4 pb-2 pt-4">
+        <AdminNav current="log" />
+      </View>
       {body()}
     </SafeAreaView>
   );

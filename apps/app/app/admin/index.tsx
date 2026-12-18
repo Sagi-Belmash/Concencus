@@ -18,7 +18,7 @@ export default function AdminQueueScreen() {
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
 
   const header = (
-    <View className="gap-4 pb-4">
+    <View className="mx-auto w-full max-w-3xl gap-4 px-4 pb-4 pt-4">
       <AdminNav current="queue" />
       <View className="flex-row gap-2">
         {REPORT_STATUSES.map((s) => (
@@ -43,18 +43,20 @@ export default function AdminQueueScreen() {
         data={items}
         keyExtractor={(r) => r.id}
         renderItem={({ item }) => <ReportRow report={item} />}
-        ListHeaderComponent={header}
         ListEmptyComponent={<Text className="text-muted">Nothing here. Nice.</Text>}
         ItemSeparatorComponent={() => <View className="h-3" />}
         onEndReached={() => q.hasNextPage && !q.isFetchingNextPage && void q.fetchNextPage()}
-        contentContainerClassName="mx-auto w-full max-w-3xl p-4"
+        className="flex-1"
+        contentContainerClassName="mx-auto w-full max-w-3xl px-4 pb-4"
       />
     );
   };
 
+  // Header sits outside the list so tabs + nav stay visible while loading or on error.
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
       <ScreenHeader title="Moderation" />
+      {header}
       {body()}
     </SafeAreaView>
   );
