@@ -7,9 +7,11 @@ import { authPlugin, type AuthPluginOptions } from './plugins/auth';
 import { dbPlugin } from './plugins/db';
 import { errorsPlugin } from './plugins/errors';
 import { idempotencyPlugin } from './plugins/idempotency';
+import { jobsPlugin } from './plugins/jobs';
 import { rateLimitPlugin } from './plugins/rateLimit';
 import { redisPlugin } from './plugins/redis';
 import { healthRoutes } from './routes/health';
+import { accountRoutes } from './routes/account';
 import { voteRoutes } from './routes/votes';
 
 /** Signed-in user id or null (set by authPlugin's onRequest hook). */
@@ -40,6 +42,8 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
   await app.register(errorsPlugin);
   await app.register(dbPlugin, { url: env.DATABASE_URL });
   await app.register(redisPlugin, { url: env.REDIS_URL });
+  // BullMQ queue + worker in this process (repeatables in jobs/registry.ts). Off in tests.
+  await app.register(jobsPlugin, { redisUrl: env.REDIS_URL, enabled: env.NODE_ENV !== 'test' });
   await app.register(authPlugin, { secretKey: env.CLERK_SECRET_KEY, jwtKey: env.CLERK_JWT_KEY, ...deps.auth });
   // Keys are per user (req.user is set by authPlugin's onRequest hook); anonymous requests skip replay.
   await app.register(idempotencyPlugin, { getUserKey: optionalUserId });
@@ -55,6 +59,7 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
     async (v1) => {
       await v1.register(healthRoutes);
       await v1.register(voteRoutes);
+      await v1.register(accountRoutes);
     },
     { prefix: '/v1' },
   );
