@@ -1,0 +1,9 @@
+# Never upload local secrets with `vercel deploy` from a working tree.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+node_modules
+.claude

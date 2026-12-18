@@ -13,3 +13,6 @@ coverage/
 # expo
 .expo/
 web-build/
+
+# vercel
+.vercel/
