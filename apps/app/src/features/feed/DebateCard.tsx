@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { SplitBar } from '../../components/SplitBar';
 import { hashtag } from '../../lib/hashtag';
 import { compactNumber, netMindShift, percentA, timeAgo } from '../../lib/format';
-import { statusLabel } from './status';
+import { statusLabel } from '../../lib/status';
 
 type Props = { debate: DebateSummary; onPress?: () => void };
 

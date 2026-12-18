@@ -15,7 +15,9 @@ describe('statusLabel', () => {
   it('counts down in hours then days', () => {
     expect(statusLabel({ status: 'open', endsAt: inHours(0.5) }, NOW)).toBe('Ends in <1h');
     expect(statusLabel({ status: 'open', endsAt: inHours(5) }, NOW)).toBe('Ends in 5h');
+    expect(statusLabel({ status: 'open', endsAt: inHours(36) }, NOW)).toBe('Ends in 36h');
     expect(statusLabel({ status: 'open', endsAt: inHours(48) }, NOW)).toBe('Ends in 2d');
+    expect(statusLabel({ status: 'open', endsAt: inHours(70) }, NOW)).toBe('Ends in 3d');
     expect(statusLabel({ status: 'open', endsAt: inHours(-1) }, NOW)).toBe('Closed');
   });
 });
