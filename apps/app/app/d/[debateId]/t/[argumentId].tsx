@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isApiError } from '../../../../src/api/client';
 import { errorText } from '../../../../src/api/errors';
+import { mustVoteToRead, VoteToReadGate } from '../../../../src/features/debate/VoteToReadGate';
 import { StateView } from '../../../../src/features/profile/StateView';
 import { ThreadRoot } from '../../../../src/features/thread/ThreadRoot';
 import { buildThread } from '../../../../src/features/thread/buildThread';
@@ -43,6 +44,13 @@ export default function ThreadScreen() {
     }
     if (!parent || !debate.data) return null;
     const d = debate.data;
+    if (mustVoteToRead(d)) {
+      return (
+        <View className="mx-auto w-full max-w-2xl p-4">
+          <VoteToReadGate debate={d} linkToDebate />
+        </View>
+      );
+    }
     const canReply = d.status === 'open' && d.myStance !== null;
 
     return (

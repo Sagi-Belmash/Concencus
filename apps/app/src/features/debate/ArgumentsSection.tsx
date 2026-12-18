@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { ArgumentColumn } from './ArgumentColumn';
 import { SideSwitcher } from './SideSwitcher';
+import { mustVoteToRead, VoteToReadGate } from './VoteToReadGate';
 
 const TWO_COLUMN_MIN_WIDTH = 768;
 
@@ -20,6 +21,7 @@ export function ArgumentsSection({ debate }: Props) {
     prevStance.current = debate.myStance;
   }, [debate.myStance]);
 
+  if (mustVoteToRead(debate)) return <VoteToReadGate debate={debate} />;
   if (width >= TWO_COLUMN_MIN_WIDTH) {
     return (
       <View className="flex-row gap-4">
