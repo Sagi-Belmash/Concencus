@@ -23,7 +23,8 @@ const HOUR = 60 * MINUTE;
  * These guard against floods only; product rules (3 debates/day, 24 h mind-change cooldown) live in services.
  */
 export const RATE_LIMITS: RateLimitConfig = {
-  global: { max: 120, timeWindow: MINUTE },
+  // Generous: anonymous reads are keyed by IP, and a demo room shares one Wi-Fi NAT IP.
+  global: { max: 300, timeWindow: MINUTE },
   routes: [
     { methods: ['POST'], url: '/v1/debates/:id/stance', max: 10, timeWindow: MINUTE },
     { methods: ['POST'], url: '/v1/debates/:id/mind-change', max: 5, timeWindow: MINUTE },
