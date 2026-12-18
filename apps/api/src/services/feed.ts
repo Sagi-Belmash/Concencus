@@ -3,6 +3,7 @@ import type { FeedPage, FeedQuery, FeedSort } from '@consensus/shared';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { afterCursor, decodeCursor, keysetOrder, pageLimit, sortKeyText, toPage, type Keyset } from './cursor';
 import { selectDebates, toSummary } from './debateView';
+import { hasTag } from './tags';
 import { notBlockedWith } from './viewer';
 
 /** §2.15 feed sorts. `trending` reads hot_score, which C3's job refreshes every 5 min. */
@@ -23,6 +24,7 @@ export async function listFeed(db: Db, query: FeedQuery, viewerId: string | null
       and(
         ne(debates.status, 'removed'),
         query.category ? eq(categories.slug, query.category) : undefined,
+        query.tag ? hasTag(query.tag) : undefined,
         notBlockedWith(viewerId, debates.authorId),
         afterCursor(keyset, debates.id, cursor),
       ),
