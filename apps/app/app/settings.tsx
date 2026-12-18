@@ -1,27 +1,37 @@
-import { Pressable, ScrollView, Text } from 'react-native';
+import { Redirect } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorText } from '../src/api/errors';
-import { RequireAuth, useSignOut } from '../src/auth';
+import { RequireAuth, useAuthState } from '../src/auth';
 import { ScreenHeader } from '../src/features/profile/ScreenHeader';
 import { Section } from '../src/features/profile/Section';
 import { StateView } from '../src/features/profile/StateView';
 import { BlockedUsersList } from '../src/features/settings/BlockedUsersList';
 import { DeleteAccountSection } from '../src/features/settings/DeleteAccountSection';
 import { ExportDataButton } from '../src/features/settings/ExportDataButton';
+import { SignOutButton } from '../src/features/settings/SignOutButton';
 import { ShowVotesToggle } from '../src/features/settings/ShowVotesToggle';
 import { useMe } from '../src/hooks/useMe';
 
 export default function SettingsScreen() {
+  const { signOut } = useAuthState();
+  const [leaving, setLeaving] = useState(false);
+  // Signing out here must land on the feed, not trip RequireAuth's redirect to sign-in.
+  if (leaving) return <Redirect href="/" />;
+  const signOutToFeed = async () => {
+    setLeaving(true);
+    await signOut();
+  };
   return (
     <RequireAuth>
-      <Settings />
+      <Settings onSignOut={signOutToFeed} />
     </RequireAuth>
   );
 }
 
-function Settings() {
+function Settings({ onSignOut }: { onSignOut: () => Promise<void> }) {
   const me = useMe();
-  const signOut = useSignOut();
 
   const body = () => {
     if (me.isPending) return <StateView loading />;
@@ -34,20 +44,14 @@ function Settings() {
         <Section title="Blocked users">
           <BlockedUsersList users={me.data.blockedUsers} />
         </Section>
-        <Section title="Account">
-          <Pressable
-            onPress={() => void signOut()}
-            accessibilityRole="button"
-            className="self-start rounded-full border border-border px-4 py-1.5"
-          >
-            <Text className="text-sm font-semibold text-fg">Sign out</Text>
-          </Pressable>
-        </Section>
         <Section title="Your data">
           <ExportDataButton />
         </Section>
+        <Section title="Account">
+          <SignOutButton onSignOut={() => void onSignOut()} />
+        </Section>
         <Section title="Danger zone">
-          <DeleteAccountSection />
+          <DeleteAccountSection onDeleted={onSignOut} />
         </Section>
       </ScrollView>
     );
