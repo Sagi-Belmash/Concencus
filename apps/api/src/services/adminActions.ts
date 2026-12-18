@@ -32,7 +32,8 @@ async function actOnDebate(tx: Tx, action: ModerationAction, id: string) {
   const [cur] = await tx.select({ status: debates.status }).from(debates).where(eq(debates.id, id));
   if (!cur) throw new AppError('NOT_FOUND', 'Debate not found');
   const from: Record<string, string[]> = {
-    hide: ['open', 'closed', 'locked'],
+    // Not from 'locked': 'removed' does not remember the lock, so restore would silently unlock.
+    hide: ['open', 'closed'],
     restore: ['removed'],
     lock: ['open'],
     unlock: ['locked'],
@@ -46,6 +47,17 @@ async function actOnDebate(tx: Tx, action: ModerationAction, id: string) {
     .returning({ id: debates.id });
   if (!row) throw notAllowed(`Cannot ${action} a debate that is ${cur.status}`);
 }
+
+/** A hidden post's image is hidden too. Posts without an image keep image_status null. */
+const hiddenImage = sql`case when ${argumentsTable.imageKey} is not null then 'hidden' else ${argumentsTable.imageStatus} end`;
+
+/**
+ * Restore shows the image again, except when the author deleted their account: account.ts
+ * (softDelete) hides those images for its own reason, and only then (users.deleted_at set).
+ */
+const restoredImage = sql`case when ${argumentsTable.imageKey} is not null and exists (
+  select 1 from ${users} where ${users.id} = ${argumentsTable.authorId} and ${users.deletedAt} is null
+) then 'ok' else ${argumentsTable.imageStatus} end`;
 
 /**
  * Hide/restore a post. argument_count and the parent's reply_count count visible posts only,
@@ -67,7 +79,7 @@ async function actOnPost(tx: Tx, action: ModerationAction, type: ReportTargetTyp
     .where(eq(debates.id, post.debateId));
   const [row] = await tx
     .update(argumentsTable)
-    .set({ status: hide ? 'hidden' : 'visible' })
+    .set({ status: hide ? 'hidden' : 'visible', imageStatus: hide ? hiddenImage : restoredImage })
     .where(and(eq(argumentsTable.id, id), eq(argumentsTable.status, hide ? 'visible' : 'hidden')))
     .returning({ id: argumentsTable.id });
   if (!row) throw notAllowed(`Cannot ${action} a post that is ${post.status}`);
@@ -111,10 +123,14 @@ async function resolveReports(tx: Tx, mod: AuthUser, body: AdminActionBody) {
   if (rep.targetType !== targetType || rep.targetId !== targetId) {
     throw notAllowed('That report is about something else');
   }
-  await tx
+  const resolved = await tx
     .update(reports)
     .set({ status: action === 'dismiss' ? 'dismissed' : 'actioned', resolvedBy: mod.id, resolvedAt: new Date() })
-    .where(and(eq(reports.targetType, targetType), eq(reports.targetId, targetId), eq(reports.status, 'open')));
+    .where(and(eq(reports.targetType, targetType), eq(reports.targetId, targetId), eq(reports.status, 'open')))
+    .returning({ id: reports.id });
+  // Dismiss changes nothing but reports, so nothing resolved = a no-op (rolls back, not logged).
+  // Other actions already made a real change to the target, so resolved reports are fine there.
+  if (action === 'dismiss' && resolved.length === 0) throw notAllowed('Those reports are already resolved');
 }
 
 /**

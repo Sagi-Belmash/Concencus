@@ -8,7 +8,8 @@ export function actionsFor(targetType: ReportTargetType, targetStatus: string): 
   switch (targetType) {
     case 'debate':
       if (targetStatus === 'removed') return ['restore'];
-      if (targetStatus === 'locked') return ['unlock', 'hide'];
+      // A locked debate must be unlocked before hiding: 'removed' does not remember 'locked'.
+      if (targetStatus === 'locked') return ['unlock'];
       if (targetStatus === 'open') return ['lock', 'hide'];
       if (targetStatus === 'closed') return ['hide'];
       return [];

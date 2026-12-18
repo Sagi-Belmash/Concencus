@@ -5,7 +5,7 @@ describe('actionsFor', () => {
   it('offers only moves the API accepts', () => {
     expect(actionsFor('debate', 'open')).toEqual(['lock', 'hide']);
     expect(actionsFor('debate', 'closed')).toEqual(['hide']);
-    expect(actionsFor('debate', 'locked')).toEqual(['unlock', 'hide']);
+    expect(actionsFor('debate', 'locked')).toEqual(['unlock']);
     expect(actionsFor('debate', 'removed')).toEqual(['restore']);
     expect(actionsFor('reply', 'visible')).toEqual(['hide']);
     expect(actionsFor('argument', 'hidden')).toEqual(['restore']);
