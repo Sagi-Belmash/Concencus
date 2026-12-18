@@ -10,7 +10,7 @@ type Props = { debate: DebateDetail; linkToDebate?: boolean };
 
 export function VoteToReadGate({ debate, linkToDebate = false }: Props) {
   return (
-    <View className="items-center gap-2 rounded-2xl bg-surface p-6">
+    <View className="items-center gap-2 rounded-2xl border border-border bg-bg p-6">
       <Text className="text-center text-lg font-bold text-fg">Pick a side to see the arguments</Text>
       <Text className="text-center text-sm text-muted">
         Vote first, then read the other side. If an argument changes your mind, you can switch.

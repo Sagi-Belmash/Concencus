@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { newIdempotencyKey } from '../../api/client';
 import { errorText } from '../../api/errors';
-import { useRequireAuth } from '../../auth';
+import { useAuthState, useRequireAuth } from '../../auth';
 import { useVote } from '../../hooks/useVote';
 import { HoldToVoteButton } from './HoldToVoteButton';
 
@@ -23,6 +23,7 @@ function cooldownText(nextAt: string | null): string | null {
 export function VotePanel({ debate }: Props) {
   const vote = useVote(debate.id);
   const requireAuth = useRequireAuth();
+  const { signedIn } = useAuthState();
   const [tooShort, setTooShort] = useState(false);
   const keyRef = useRef<{ side: Side; key: string } | null>(null);
 
@@ -36,7 +37,7 @@ export function VotePanel({ debate }: Props) {
         </Text>
         <Text className="text-sm text-muted" style={{ writingDirection: 'auto' }}>
           {cooldown ??
-            `Read the ${labelOf(debate, other)} side. If an argument convinces you, tap "This changed my mind".`}
+            `Read the other side ("${labelOf(debate, other)}"). If an argument convinces you, tap "This changed my mind".`}
         </Text>
       </View>
     );
@@ -55,7 +56,7 @@ export function VotePanel({ debate }: Props) {
   const pendingSide = vote.isPending ? (vote.variables?.side ?? null) : null;
 
   return (
-    <View className="gap-3 rounded-2xl border border-border bg-surface p-4">
+    <View className="gap-3 rounded-2xl border border-border bg-bg p-4">
       <Text className="text-base font-semibold text-fg">Where do you stand?</Text>
       <View className="flex-row gap-3">
         {(['A', 'B'] as const).map((side) => (
@@ -72,9 +73,11 @@ export function VotePanel({ debate }: Props) {
         ))}
       </View>
       <Text className={`text-sm ${tooShort ? 'text-danger' : 'text-muted'}`}>
-        {tooShort
-          ? 'Too quick. Hold your side for a full second, then release.'
-          : 'Hold your side for 1 second, then release. You can only switch later if an argument changes your mind.'}
+        {!signedIn
+          ? 'Sign in to vote. Hold your side for 1 second, then release.'
+          : tooShort
+            ? 'Too quick. Hold your side for a full second, then release.'
+            : 'Hold your side for 1 second, then release. You can only switch later if an argument changes your mind.'}
       </Text>
       {vote.isError && <Text className="text-sm text-danger">{errorText(vote.error)}</Text>}
     </View>

@@ -1,8 +1,16 @@
-import type { ImageContentType } from '@consensus/shared';
+import type { ImageContentType, Side } from '@consensus/shared';
 import { IMAGE_CONTENT_TYPES, LIMITS } from '@consensus/shared';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Image, Pressable, Text, TextInput, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  type TextInputKeyPressEvent,
+} from 'react-native';
 import { errorText } from '../../api/errors';
 import { uploadImage } from '../../api/uploads';
 import { useAuthState, useRequireAuth } from '../../auth';
@@ -12,7 +20,11 @@ type Props = {
   onSubmit: (body: string, imageKey?: string) => Promise<unknown>;
   placeholder?: string;
   submitLabel?: string;
+  /** Post button takes the viewer's side color. */
+  side?: Side;
 };
+
+type WebKeyEvent = TextInputKeyPressEvent['nativeEvent'] & { ctrlKey?: boolean; metaKey?: boolean };
 
 type Picked = { uri: string; contentType: ImageContentType };
 
@@ -29,7 +41,7 @@ function guessType(asset: ImagePicker.ImagePickerAsset): ImageContentType | null
 }
 
 /** Text + at most one image. Used for arguments and replies. */
-export function Composer({ onSubmit, placeholder = 'Make your case…', submitLabel = 'Post' }: Props) {
+export function Composer({ onSubmit, placeholder = 'Make your case…', submitLabel = 'Post', side }: Props) {
   const [body, setBody] = useState('');
   const [image, setImage] = useState<Picked | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,8 +79,17 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
     }
   };
 
+  const onKeyPress = (e: TextInputKeyPressEvent) => {
+    if (Platform.OS !== 'web') return;
+    const k = e.nativeEvent as WebKeyEvent;
+    if (k.key === 'Enter' && (k.ctrlKey || k.metaKey)) {
+      e.preventDefault();
+      void submit();
+    }
+  };
+
   return (
-    <View className="gap-2 rounded-2xl border border-border bg-surface p-3">
+    <View className="gap-2 rounded-2xl border border-border bg-bg p-3">
       <TextInput
         value={body}
         onChangeText={setBody}
@@ -76,6 +97,7 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
         onFocus={() => {
           if (!signedIn) requireAuth();
         }}
+        onKeyPress={onKeyPress}
         placeholder={placeholder}
         multiline
         maxLength={LIMITS.body}
@@ -101,7 +123,13 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
         <Text className="text-xs text-muted">
           {body.length}/{LIMITS.body}
         </Text>
-        <ActionButton label={submitLabel} onPress={() => void submit()} disabled={!trimmed} loading={busy} />
+        <ActionButton
+          label={submitLabel}
+          variant={side === 'A' ? 'sideA' : side === 'B' ? 'sideB' : 'primary'}
+          onPress={() => void submit()}
+          disabled={!trimmed}
+          loading={busy}
+        />
       </View>
     </View>
   );
