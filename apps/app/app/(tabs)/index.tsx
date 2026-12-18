@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import Head from 'expo-router/head';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { errorText } from '../../src/api/errors';
 import { DebateCard } from '../../src/features/feed/DebateCard';
@@ -34,6 +35,9 @@ export default function FeedScreen() {
 
   return (
     <View className="flex-1 bg-surface">
+      <Head>
+        <title>Consensus</title>
+      </Head>
       <FlatList
         data={items}
         keyExtractor={(d) => d.id}
