@@ -1,6 +1,6 @@
 import { argumentsTable, debates, reports, users, type Db } from '@consensus/db';
 import { AppError, type ReportBody, type ReportTargetType } from '@consensus/shared';
-import { and, eq, gt, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 
 /** True if the target exists and is still something a user could see and report. */
 async function targetExists(db: Db, type: ReportTargetType, id: string): Promise<boolean> {
@@ -40,24 +40,29 @@ export async function createReport(db: Db, reporterId: string, body: ReportBody)
     throw new AppError('NOT_FOUND', 'Nothing to report here');
   }
 
-  const [existing] = await db
-    .select({ id: reports.id })
-    .from(reports)
-    .where(
-      and(
-        eq(reports.reporterId, reporterId),
-        eq(reports.targetType, targetType),
-        eq(reports.targetId, targetId),
-        eq(reports.status, 'open'),
-      ),
-    )
-    .limit(1);
-  if (existing) return existing;
+  return db.transaction(async (tx) => {
+    // Serialize the same reporter+target so a double tap or retry can't pass the check twice and insert twice.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${reporterId}:${targetType}:${targetId}`}, 0))`);
 
-  const [row] = await db
-    .insert(reports)
-    .values({ reporterId, targetType, targetId, reason })
-    .returning({ id: reports.id });
-  if (!row) throw new Error('report: insert returned no row');
-  return row;
+    const [existing] = await tx
+      .select({ id: reports.id })
+      .from(reports)
+      .where(
+        and(
+          eq(reports.reporterId, reporterId),
+          eq(reports.targetType, targetType),
+          eq(reports.targetId, targetId),
+          eq(reports.status, 'open'),
+        ),
+      )
+      .limit(1);
+    if (existing) return existing;
+
+    const [row] = await tx
+      .insert(reports)
+      .values({ reporterId, targetType, targetId, reason })
+      .returning({ id: reports.id });
+    if (!row) throw new Error('report: insert returned no row');
+    return row;
+  });
 }
