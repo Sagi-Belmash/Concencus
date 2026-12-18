@@ -8,7 +8,7 @@ type Props = { debate: DebateDetail };
 export function DebateHead({ debate }: Props) {
   const title = `${debate.title} · Consensus`;
   const description = debate.description ?? `${debate.sideALabel} vs ${debate.sideBLabel}. Which side changes your mind?`;
-  const image = API_URL ? `${API_URL}/v1/og/debates/${debate.id}.png` : null;
+  const image = API_URL ? `${API_URL}/og/debates/${debate.id}.png` : null;
   return (
     <Head>
       <title>{title}</title>

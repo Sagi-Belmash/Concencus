@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isApiError } from '../../../../src/api/client';
 import { errorText } from '../../../../src/api/errors';
+import { MindChangeToast } from '../../../../src/features/debate/MindChangeToast';
 import { mustVoteToRead, VoteToReadGate } from '../../../../src/features/debate/VoteToReadGate';
 import { StateView } from '../../../../src/features/profile/StateView';
 import { ThreadRoot } from '../../../../src/features/thread/ThreadRoot';
@@ -112,6 +113,7 @@ export default function ThreadScreen() {
       </Head>
       <ThreadHeader debateId={debateId} debate={debate.data} />
       {body()}
+      <MindChangeToast debateId={debateId} />
     </SafeAreaView>
   );
 }

@@ -29,7 +29,7 @@ export function MindChangeSheet({ debate, post, onClose }: Props) {
       { post, note, idempotencyKey: keyRef.current },
       {
         onSuccess: () => {
-          showToast(to, `You switched to ${label}. ${post.author.displayName} gets the credit.`);
+          showToast(debate.id, to, `You switched to ${label}. ${post.author.displayName} gets the credit.`);
           onClose();
         },
       },

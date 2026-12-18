@@ -58,7 +58,7 @@ export default function DebateScreen() {
           <ArgumentsSection debate={debate} />
         </View>
       </ScrollView>
-      <MindChangeToast />
+      <MindChangeToast debateId={debate.id} />
     </View>
   );
 }

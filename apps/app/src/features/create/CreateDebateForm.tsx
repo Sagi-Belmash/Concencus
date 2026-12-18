@@ -48,7 +48,8 @@ export function CreateDebateForm({ onInvalid }: Props) {
       create.mutate(body, { onSuccess: (d) => router.replace(`/d/${d.id}`) });
     },
     (errors) => {
-      if (errors.title || errors.description || errors.sideALabel || errors.sideBLabel) onInvalid?.();
+      // Side-label errors sit lower; focusing the field already brings it into view.
+      if (errors.title || errors.description) onInvalid?.();
     },
   );
 

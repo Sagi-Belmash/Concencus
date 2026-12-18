@@ -3,11 +3,9 @@ import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMindChangeToast } from './mindChangeToastStore';
 
-const VISIBLE_MS = 4000;
-
-/** Celebrates a mind change at the bottom of the debate page. */
-export function MindChangeToast() {
-  const toast = useMindChangeToast((s) => s.toast);
+/** Celebrates a mind change at the bottom of the debate page or thread it happened on. */
+export function MindChangeToast({ debateId }: { debateId: string }) {
+  const toast = useMindChangeToast((s) => (s.toast?.debateId === debateId ? s.toast : null));
   const hide = useMindChangeToast((s) => s.hide);
   const insets = useSafeAreaInsets();
   const anim = useRef(new Animated.Value(0)).current;
@@ -17,9 +15,7 @@ export function MindChangeToast() {
     const useNativeDriver = Platform.OS !== 'web';
     anim.setValue(0);
     Animated.spring(anim, { toValue: 1, useNativeDriver }).start();
-    const t = setTimeout(() => hide(toast.id), VISIBLE_MS);
-    return () => clearTimeout(t);
-  }, [toast, anim, hide]);
+  }, [toast, anim]);
 
   if (!toast) return null;
   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });

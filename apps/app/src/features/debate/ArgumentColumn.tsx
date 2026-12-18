@@ -19,13 +19,15 @@ export function ArgumentColumn({ debate, side, showTitle }: Props) {
   const canPost = debate.status === 'open' && debate.myStance === side;
   const listed = list.data?.pages.flatMap((p) => p.items) ?? [];
   // The viewer's fresh posts score ~0 under "top", so pin them first or they look lost.
-  const [fresh, setFresh] = useState<Argument[]>([]);
+  const [fresh, setFresh] = useState<{ post: Argument; at: number }[]>([]);
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const freshIds = new Set(fresh.map((p) => p.id));
-  const items = [
-    ...fresh.map((p) => listed.find((x) => x.id === p.id) ?? p),
-    ...listed.filter((p) => !freshIds.has(p.id)),
-  ];
+  // A full refetch (no further pages) that no longer has the post means the server dropped it, e.g. moderation.
+  const pinned = fresh
+    .map((f) => ({ ...f, listed: listed.find((x) => x.id === f.post.id) }))
+    .filter((f) => f.listed || list.hasNextPage || list.dataUpdatedAt <= f.at)
+    .map((f) => f.listed ?? f.post);
+  const pinnedIds = new Set(pinned.map((p) => p.id));
+  const items = [...pinned, ...listed.filter((p) => !pinnedIds.has(p.id))];
 
   useEffect(() => {
     if (!highlightId) return;
@@ -35,7 +37,7 @@ export function ArgumentColumn({ debate, side, showTitle }: Props) {
 
   const post = async (body: string, imageKey?: string) => {
     const created = await create.mutateAsync({ body, imageKey });
-    setFresh((prev) => [created, ...prev]);
+    setFresh((prev) => [{ post: created, at: Date.now() }, ...prev]);
     setHighlightId(created.id);
   };
 
