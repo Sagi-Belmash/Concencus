@@ -1,0 +1,1 @@
+CREATE INDEX "stances_created_at_idx" ON "stances" USING btree ("created_at");
