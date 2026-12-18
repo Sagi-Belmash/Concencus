@@ -3,24 +3,24 @@ import cors from '@fastify/cors';
 import Fastify, { type FastifyRequest } from 'fastify';
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Env } from './env';
+import { authPlugin, type AuthPluginOptions } from './plugins/auth';
 import { dbPlugin } from './plugins/db';
 import { errorsPlugin } from './plugins/errors';
+import { idempotencyPlugin } from './plugins/idempotency';
 import { rateLimitPlugin } from './plugins/rateLimit';
 import { redisPlugin } from './plugins/redis';
 import { healthRoutes } from './routes/health';
 import { voteRoutes } from './routes/votes';
-import { getUserId } from './services/currentUser';
 
-/** Signed-in user id or null, for rate-limit keys. */
+/** Signed-in user id or null (set by authPlugin's onRequest hook). */
 function optionalUserId(req: FastifyRequest): string | null {
-  try {
-    return getUserId(req);
-  } catch {
-    return null;
-  }
+  return req.user?.id ?? null;
 }
 
-export async function buildApp(env: Env) {
+/** `deps` lets tests swap out external services (e.g. a fake Clerk verifier). */
+export type AppDeps = { auth?: Pick<AuthPluginOptions, 'verifyToken' | 'fetchProfile'> };
+
+export async function buildApp(env: Env, deps: AppDeps = {}) {
   const app = Fastify({
     logger: env.NODE_ENV === 'test' ? false : { level: 'info' },
     // Behind Render's load balancer: req.ip comes from X-Forwarded-For (leftmost entry).
@@ -40,8 +40,10 @@ export async function buildApp(env: Env) {
   await app.register(errorsPlugin);
   await app.register(dbPlugin, { url: env.DATABASE_URL });
   await app.register(redisPlugin, { url: env.REDIS_URL });
-  // TODO(C2 integration): getUserKey: (req) => req.user?.id ?? null once plugins/auth.ts lands.
-  // Until then the x-user-id stub (getUserId) keys signed-in requests; anonymous falls back to IP.
+  await app.register(authPlugin, { secretKey: env.CLERK_SECRET_KEY, jwtKey: env.CLERK_JWT_KEY, ...deps.auth });
+  // Keys are per user (req.user is set by authPlugin's onRequest hook); anonymous requests skip replay.
+  await app.register(idempotencyPlugin, { getUserKey: optionalUserId });
+  // Signed-in requests are keyed by user id; anonymous ones fall back to IP.
   await app.register(rateLimitPlugin, {
     getUserKey: optionalUserId,
     // Tests share one IP (127.0.0.1) and maybe a local Redis: give each app its own counters.
