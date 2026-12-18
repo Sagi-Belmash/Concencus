@@ -1,4 +1,5 @@
 import { Link } from 'expo-router';
+import Head from 'expo-router/head';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text } from 'react-native';
 import { errorText } from '../../src/api/errors';
@@ -14,9 +15,14 @@ import { useMe } from '../../src/hooks/useMe';
 
 export default function ProfileScreen() {
   return (
-    <RequireAuth>
-      <MyProfile />
-    </RequireAuth>
+    <>
+      <Head>
+        <title>My profile · Consensus</title>
+      </Head>
+      <RequireAuth>
+        <MyProfile />
+      </RequireAuth>
+    </>
   );
 }
 

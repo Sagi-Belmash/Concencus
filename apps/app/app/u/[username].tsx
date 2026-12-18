@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, Text } from 'react-native';
+import Head from 'expo-router/head';
+import { ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorText } from '../../src/api/errors';
 import { isApiError } from '../../src/api/client';
@@ -11,7 +12,6 @@ import { Section } from '../../src/features/profile/Section';
 import { StateView } from '../../src/features/profile/StateView';
 import { StatsRow } from '../../src/features/profile/StatsRow';
 import { VotesList } from '../../src/features/profile/VotesList';
-import { useBlock } from '../../src/hooks/useBlock';
 import { useMe } from '../../src/hooks/useMe';
 import { useProfile } from '../../src/hooks/useProfile';
 
@@ -19,7 +19,6 @@ export default function PublicProfileScreen() {
   const { username = '' } = useLocalSearchParams<{ username: string }>();
   const profile = useProfile(username);
   const me = useMe();
-  const block = useBlock();
   const p = profile.data;
   const isMe = !!p && p.id === me.data?.id;
 
@@ -33,22 +32,6 @@ export default function PublicProfileScreen() {
       );
     }
     if (!p) return null;
-    const toggleBlock = () =>
-      block.mutate({
-        user: { id: p.id, username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl },
-        blocked: !p.blockedByMe,
-      });
-    const blockButton = isMe ? null : (
-      <Pressable
-        onPress={toggleBlock}
-        disabled={block.isPending}
-        className={`rounded-full px-3 py-1.5 ${p.blockedByMe ? 'border border-border' : 'bg-danger'}`}
-      >
-        <Text className={`text-sm font-semibold ${p.blockedByMe ? 'text-fg' : 'text-onPrimary'}`}>
-          {p.blockedByMe ? 'Unblock' : 'Block'}
-        </Text>
-      </Pressable>
-    );
     return (
       <ScrollView className="flex-1 bg-bg" contentContainerClassName="mx-auto w-full max-w-2xl gap-6 p-4">
         <ProfileHeader
@@ -56,12 +39,10 @@ export default function PublicProfileScreen() {
           username={p.username}
           avatarUrl={p.avatarUrl}
           bio={p.blockedByMe ? null : p.bio}
-          actions={blockButton}
         />
-        {block.isError ? <Text className="text-sm text-danger">{errorText(block.error)}</Text> : null}
         {p.blockedByMe ? (
           <Text className="rounded-xl bg-surface p-3 text-muted">
-            You blocked @{p.username}. You won&apos;t see their arguments or replies.
+            You blocked {p.displayName}. You won&apos;t see their arguments or replies. Unblock from the ⋯ menu.
           </Text>
         ) : null}
         <StatsRow stats={p.stats} />
@@ -72,7 +53,9 @@ export default function PublicProfileScreen() {
           {p.votes ? (
             <VotesList votes={p.votes} />
           ) : (
-            <Text className="text-sm text-muted">@{p.username} keeps their votes private.</Text>
+            <Text className="text-sm text-muted" style={{ writingDirection: 'auto' }}>
+              {p.displayName} keeps their votes private.
+            </Text>
           )}
         </Section>
       </ScrollView>
@@ -90,6 +73,9 @@ export default function PublicProfileScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
+      <Head>
+        <title>{`${p ? p.displayName : `@${username}`} · Consensus`}</title>
+      </Head>
       <ScreenHeader title={p ? p.displayName : `@${username}`} right={menu} />
       {body()}
     </SafeAreaView>

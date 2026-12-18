@@ -1,3 +1,4 @@
+import Head from 'expo-router/head';
 import { Pressable, ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorText } from '../src/api/errors';
@@ -55,6 +56,9 @@ function Settings() {
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
+      <Head>
+        <title>Settings · Consensus</title>
+      </Head>
       <ScreenHeader title="Settings" />
       {body()}
     </SafeAreaView>
