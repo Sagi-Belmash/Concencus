@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text } from 'react-native';
 import { errorText } from '../../src/api/errors';
+import { RequireAuth } from '../../src/auth';
 import { BadgeChips } from '../../src/features/profile/BadgeChips';
 import { EditProfileForm } from '../../src/features/profile/EditProfileForm';
 import { ProfileHeader } from '../../src/features/profile/ProfileHeader';
@@ -12,6 +13,14 @@ import { VotesList } from '../../src/features/profile/VotesList';
 import { useMe } from '../../src/hooks/useMe';
 
 export default function ProfileScreen() {
+  return (
+    <RequireAuth>
+      <MyProfile />
+    </RequireAuth>
+  );
+}
+
+function MyProfile() {
   const me = useMe();
   const [editing, setEditing] = useState(false);
 

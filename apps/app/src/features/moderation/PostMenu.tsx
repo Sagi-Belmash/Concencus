@@ -2,6 +2,7 @@ import type { ReportTargetType, UserRef } from '@consensus/shared';
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { errorText } from '../../api/errors';
+import { useRequireAuth } from '../../auth';
 import { useBlock } from '../../hooks/useBlock';
 import { useMe } from '../../hooks/useMe';
 import { ReportSheet } from './ReportSheet';
@@ -14,6 +15,7 @@ export function PostMenu({ targetType, targetId, author }: Props) {
   const [reporting, setReporting] = useState(false);
   const me = useMe();
   const block = useBlock();
+  const requireAuth = useRequireAuth();
 
   const { id, username } = author;
   const canBlock = id !== null && username !== null && id !== me.data?.id;
@@ -46,7 +48,7 @@ export function PostMenu({ targetType, targetId, author }: Props) {
               className={item}
               onPress={() => {
                 setOpen(false);
-                setReporting(true);
+                requireAuth(() => setReporting(true));
               }}
             >
               <Text className="text-fg">Report</Text>

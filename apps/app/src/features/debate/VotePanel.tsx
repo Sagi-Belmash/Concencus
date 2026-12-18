@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { newIdempotencyKey } from '../../api/client';
 import { errorText } from '../../api/errors';
+import { useRequireAuth } from '../../auth';
 import { useVote } from '../../hooks/useVote';
 import { ActionButton } from './ActionButton';
 import { VoteConfirmSheet } from './VoteConfirmSheet';
@@ -22,6 +23,7 @@ function cooldownText(nextAt: string | null): string | null {
 
 export function VotePanel({ debate }: Props) {
   const vote = useVote(debate.id);
+  const requireAuth = useRequireAuth();
   const [picked, setPicked] = useState<Side | null>(null);
   const keyRef = useRef<{ side: Side; key: string } | null>(null);
 
@@ -41,11 +43,12 @@ export function VotePanel({ debate }: Props) {
     );
   }
 
-  const open = (side: Side) => {
-    if (keyRef.current?.side !== side) keyRef.current = { side, key: newIdempotencyKey() };
-    vote.reset();
-    setPicked(side);
-  };
+  const open = (side: Side) =>
+    requireAuth(() => {
+      if (keyRef.current?.side !== side) keyRef.current = { side, key: newIdempotencyKey() };
+      vote.reset();
+      setPicked(side);
+    });
   const confirm = () => {
     if (!picked || !keyRef.current) return;
     vote.mutate(
