@@ -22,7 +22,7 @@ Checks: `pnpm typecheck && pnpm lint && pnpm test`
 - Workspace packages export TypeScript source directly (no build step). The API runs with `tsx`.
 - Use **extensionless** relative imports (`./foo`, not `./foo.js`): Metro cannot resolve `.js` to `.ts`.
 - Phones on Expo Go cannot reach `localhost`: set `EXPO_PUBLIC_API_URL`/`EXPO_PUBLIC_WS_URL` to your laptop LAN IP.
-- API routes register in `apps/api/src/app.ts` under the `/v1` prefix. Throw `AppError(code, message, status)` from `apps/api/src/plugins/errors.ts`; responses are `{ code, message }`.
+- API routes register in `apps/api/src/app.ts` under the `/v1` prefix. Throw `AppError(code, message?)` from `@consensus/shared` (status comes from `ERROR_HTTP_STATUS`); responses are `{ code, message }`.
 - `app.db` (Drizzle) and `app.redis` (ioredis) are decorated on the Fastify instance.
 - Prod DB: `.env.neon` (gitignored) holds the Neon URL. Render runs `pnpm db:migrate` on every deploy.
 - Lint enforces start/end spacing (`ps-4`, not `pl-4`) in app/ui code.
