@@ -14,7 +14,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp, type App } from '../src/app';
 import { purgeDeletedUsers } from '../src/jobs/purgeDeletedUsers';
-import { setAuthUserDeleter } from '../src/services/account';
+import { setAuthUserDeleter, setImageDeleter } from '../src/services/account';
 import { STUB_USER_HEADER } from '../src/services/currentUser';
 import { changeMind } from '../src/services/mindChange';
 import { setHelpful } from '../src/services/reactions';
@@ -44,13 +44,19 @@ beforeAll(async () => {
 afterAll(async () => {
   delete process.env.AUTH_STUB;
   setAuthUserDeleter(null);
+  setImageDeleter(null);
   await app?.close();
   await t?.stop();
 });
 beforeEach(() => {
   clerkDelete.mockClear();
   setAuthUserDeleter(clerkDelete);
+  setImageDeleter(null);
 });
+
+/** Image deleter that confirms every key except those in `fail`. */
+const imageDeleterExcept = (...fail: string[]) =>
+  vi.fn(async (keys: string[]) => keys.filter((k) => !fail.includes(k)));
 
 const as = (userId: string) => ({ [STUB_USER_HEADER]: userId });
 const del = (userId: string) => app.inject({ method: 'DELETE', url: '/v1/me', headers: as(userId) });
@@ -93,7 +99,7 @@ describe('DELETE /v1/me', () => {
       displayName: null,
       email: null,
       bio: null,
-      avatarKey: null,
+      avatarKey: 'av/1', // kept until the object is confirmed deleted (no image deleter wired)
       showVotes: false,
       authId, // kept until purge so auth can refuse the session
     });
@@ -101,7 +107,7 @@ describe('DELETE /v1/me', () => {
     expect(u.username).toMatch(/^deleted_[a-f0-9]{20}$/);
 
     const [arg] = await db.select().from(argumentsTable).where(eq(argumentsTable.id, myArg));
-    expect(arg).toMatchObject({ body: 'A point', status: 'visible', imageStatus: 'hidden' });
+    expect(arg).toMatchObject({ body: 'A point', status: 'visible', imageKey: `img/${myArg}`, imageStatus: 'hidden' });
 
     const after = await getDebate(d);
     expect([after.votesA, after.votesB, after.changesToB]).toEqual([before.votesA, before.votesB, before.changesToB]);
@@ -114,6 +120,26 @@ describe('DELETE /v1/me', () => {
     const again = await del(me);
     expect(again.statusCode).toBe(204);
     expect(clerkDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears only the image keys the deleter confirmed', async () => {
+    const { me, myArg } = await richUser();
+    const deleter = imageDeleterExcept(`img/${myArg}`);
+    setImageDeleter(deleter);
+    expect((await del(me)).statusCode).toBe(204);
+    expect(deleter).toHaveBeenCalledWith(expect.arrayContaining(['av/1', `img/${myArg}`]));
+    expect((await getUser(me)).avatarKey).toBeNull();
+    const [arg] = await db.select().from(argumentsTable).where(eq(argumentsTable.id, myArg));
+    expect(arg).toMatchObject({ imageKey: `img/${myArg}`, imageStatus: 'hidden' });
+  });
+
+  it('keeps image keys when the image deleter throws', async () => {
+    const { me } = await richUser();
+    setImageDeleter(async () => {
+      throw new Error('r2 down');
+    });
+    expect((await del(me)).statusCode).toBe(204);
+    expect((await getUser(me)).avatarKey).toBe('av/1');
   });
 
   it('still returns 204 when the Clerk delete fails', async () => {
@@ -173,7 +199,8 @@ describe('purgeDeletedUsers', () => {
     db.execute(sql`update users set deleted_at = now() - make_interval(secs => ${ms / 1000}) where id = ${id}`);
 
   it('erases remaining PII only for users deleted > 30 days ago; counts survive reconcile', async () => {
-    const old = await richUser();
+    const oldUser = await richUser();
+    const old = { ...oldUser, authId: (await getUser(oldUser.me)).authId };
     const recent = await richUser();
     const active = await richUser();
     await del(old.me);
@@ -185,11 +212,15 @@ describe('purgeDeletedUsers', () => {
     const activeBefore = await getUser(active.me);
     const debateBefore = await getDebate(old.d);
 
+    setImageDeleter(imageDeleterExcept());
+    clerkDelete.mockClear();
     const res = await purgeDeletedUsers(db);
     expect(res.userIds).toContain(old.me);
+    expect(res.purgedIds).toContain(old.me);
     expect(res.userIds).not.toContain(recent.me);
     expect(res.userIds).not.toContain(active.me);
-    expect(res.imageKeys).toContain(`img/${old.myArg}`);
+    expect(res.imageKeys).toEqual(expect.arrayContaining([`img/${old.myArg}`, 'av/1']));
+    expect(clerkDelete).toHaveBeenCalledWith(old.authId);
 
     const purged = await getUser(old.me);
     expect(purged.authId).toBe(`purged:${old.me}`);
@@ -212,5 +243,48 @@ describe('purgeDeletedUsers', () => {
     ]);
 
     expect((await purgeDeletedUsers(db)).userIds).not.toContain(old.me);
+  });
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const deletedLongAgo = async () => {
+    const u = await richUser();
+    await del(u.me);
+    await backdate(u.me, PURGE_AFTER_MS + DAY);
+    return { ...u, authId: (await getUser(u.me)).authId };
+  };
+
+  it('keeps auth_id when the Clerk delete fails, erases the rest, retries next run', async () => {
+    const u = await deletedLongAgo();
+    setAuthUserDeleter(async (authId) => {
+      if (authId === u.authId) throw new Error('clerk down');
+    });
+    const first = await purgeDeletedUsers(db);
+    expect(first.userIds).toContain(u.me);
+    expect(first.purgedIds).not.toContain(u.me);
+    expect((await getUser(u.me)).authId).toBe(u.authId);
+    const [mc] = await db.select().from(mindChanges).where(eq(mindChanges.userId, u.me));
+    expect(mc).toMatchObject({ note: null });
+
+    setAuthUserDeleter(clerkDelete);
+    const second = await purgeDeletedUsers(db);
+    expect(second.purgedIds).toContain(u.me);
+    expect((await getUser(u.me)).authId).toBe(`purged:${u.me}`);
+  });
+
+  it('keeps auth_id and image keys when Clerk and R2 are not configured', async () => {
+    const u = await deletedLongAgo();
+    setAuthUserDeleter(null);
+    const res = await purgeDeletedUsers(db);
+    expect(res.purgedIds).not.toContain(u.me);
+    expect(await getUser(u.me)).toMatchObject({ authId: u.authId, avatarKey: 'av/1' });
+    const [arg] = await db.select().from(argumentsTable).where(eq(argumentsTable.id, u.myArg));
+    expect(arg?.imageKey).toBe(`img/${u.myArg}`);
+  });
+
+  it('processes every due user across batches', async () => {
+    const a = await deletedLongAgo();
+    const b = await deletedLongAgo();
+    const res = await purgeDeletedUsers(db, { batchSize: 1 });
+    expect(res.purgedIds).toEqual(expect.arrayContaining([a.me, b.me]));
   });
 });
