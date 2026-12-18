@@ -8,7 +8,7 @@ import {
   type DebateResult,
   type Side,
 } from '@consensus/shared';
-import { and, asc, desc, eq, gt, max, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, max, ne, sql } from 'drizzle-orm';
 import { selectArguments, toArgument } from './argumentView';
 import { selectDebates, toSummary, type DebateRowView } from './debateView';
 import { notBlockedWith } from './viewer';
@@ -57,6 +57,25 @@ async function resultOf(db: Db | Tx, row: DebateRowView, viewerId: string | null
   };
 }
 
+/** Visible top-level arguments per side, counted like the viewer's argument lists (blocks hidden). */
+async function sideArgumentCounts(db: Db | Tx, debateId: string, viewerId: string | null) {
+  const [row] = await db
+    .select({
+      a: sql<number>`count(*) filter (where ${argumentsTable.authorSide} = 'A')::int`,
+      b: sql<number>`count(*) filter (where ${argumentsTable.authorSide} = 'B')::int`,
+    })
+    .from(argumentsTable)
+    .where(
+      and(
+        eq(argumentsTable.debateId, debateId),
+        isNull(argumentsTable.parentId),
+        eq(argumentsTable.status, 'visible'),
+        notBlockedWith(viewerId, argumentsTable.authorId),
+      ),
+    );
+  return { argumentCountA: row?.a ?? 0, argumentCountB: row?.b ?? 0 };
+}
+
 /** Builds a DebateDetail from a loaded row (also used by create/edit responses). */
 export async function toDetail(db: Db | Tx, row: DebateRowView, viewerId: string | null): Promise<DebateDetail> {
   const summary = toSummary(row);
@@ -67,6 +86,7 @@ export async function toDetail(db: Db | Tx, row: DebateRowView, viewerId: string
     editedAt: row.editedAt?.toISOString() ?? null,
     ...(await viewerState(db, row.id, viewerId)),
     editableUntil: new Date(editableUntil).toISOString(),
+    ...(await sideArgumentCounts(db, row.id, viewerId)),
     labelsLocked: row.votesA + row.votesB > 0 || Date.now() >= editableUntil,
     isMine: viewerId !== null && row.authorId === viewerId,
     result: summary.status === 'closed' ? await resultOf(db, row, viewerId) : null,

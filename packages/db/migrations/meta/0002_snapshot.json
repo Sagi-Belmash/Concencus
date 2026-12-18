@@ -1,5 +1,5 @@
 {
-  "id": "39f45763-a7d0-4f8c-97aa-5f78b7b54607",
+  "id": "967a911a-2505-42c5-aca7-879755b025ce",
   "prevId": "52506523-1da9-415e-a5f4-eb34353fc951",
   "version": "7",
   "dialect": "postgresql",
@@ -506,6 +506,21 @@
           "columns": [
             {
               "expression": "debate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stances_created_at_idx": {
+          "name": "stances_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1611,133 +1626,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.debate_tags": {
-      "name": "debate_tags",
-      "schema": "",
-      "columns": {
-        "debate_id": {
-          "name": "debate_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tag_id": {
-          "name": "tag_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "debate_tags_tag_debate_idx": {
-          "name": "debate_tags_tag_debate_idx",
-          "columns": [
-            {
-              "expression": "tag_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "debate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "debate_tags_debate_id_debates_id_fk": {
-          "name": "debate_tags_debate_id_debates_id_fk",
-          "tableFrom": "debate_tags",
-          "tableTo": "debates",
-          "columnsFrom": [
-            "debate_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "debate_tags_tag_id_tags_id_fk": {
-          "name": "debate_tags_tag_id_tags_id_fk",
-          "tableFrom": "debate_tags",
-          "tableTo": "tags",
-          "columnsFrom": [
-            "tag_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "debate_tags_debate_id_tag_id_pk": {
-          "name": "debate_tags_debate_id_tag_id_pk",
-          "columns": [
-            "debate_id",
-            "tag_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.tags": {
-      "name": "tags",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "citext",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "tags_name_unique": {
-          "name": "tags_name_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "name"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "tags_name_length_chk": {
-          "name": "tags_name_length_chk",
-          "value": "char_length(\"tags\".\"name\") between 2 and 24"
-        }
-      },
       "isRLSEnabled": false
     }
   },

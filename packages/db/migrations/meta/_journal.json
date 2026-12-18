@@ -19,8 +19,15 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1797636325680,
-      "tag": "0002_tags",
+      "when": 1797635402184,
+      "tag": "0002_stances_created_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797637043928,
+      "tag": "0003_tags",
       "breakpoints": true
     }
   ]

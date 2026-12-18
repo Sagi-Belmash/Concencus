@@ -67,6 +67,12 @@ export const debateDetailSchema = debateSummarySchema.extend({
   nextMindChangeAt: timestampSchema.nullable(),
   /** Title/description editable by the author until this time (created_at + 10 min). */
   editableUntil: timestampSchema,
+  /**
+   * Visible top-level arguments per side (no replies), for the column headers and side switcher.
+   * Hides authors blocked either way, so it matches the viewer's argument lists.
+   */
+  argumentCountA: z.number().int().nonnegative(),
+  argumentCountB: z.number().int().nonnegative(),
   /** Side labels lock at the first vote. */
   labelsLocked: z.boolean(),
   isMine: z.boolean(),
