@@ -10,8 +10,12 @@ import { idempotencyPlugin } from './plugins/idempotency';
 import { jobsPlugin } from './plugins/jobs';
 import { rateLimitPlugin } from './plugins/rateLimit';
 import { redisPlugin } from './plugins/redis';
+import { argumentRoutes } from './routes/arguments';
+import { categoryRoutes } from './routes/categories';
+import { debateRoutes } from './routes/debates';
 import { healthRoutes } from './routes/health';
 import { accountRoutes } from './routes/account';
+import { userRoutes } from './routes/users';
 import { voteRoutes } from './routes/votes';
 
 /** Signed-in user id or null (set by authPlugin's onRequest hook). */
@@ -60,6 +64,10 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
       await v1.register(healthRoutes);
       await v1.register(voteRoutes);
       await v1.register(accountRoutes);
+      await v1.register(categoryRoutes);
+      await v1.register(debateRoutes);
+      await v1.register(argumentRoutes);
+      await v1.register(userRoutes);
     },
     { prefix: '/v1' },
   );

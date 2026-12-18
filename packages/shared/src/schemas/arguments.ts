@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { ARGUMENT_SORTS, LIMITS, MAX_REPLY_DEPTH } from '../constants';
-import { idSchema, paginated, paginationQuerySchema, sideSchema, text, timestampSchema } from './common';
+import {
+  idSchema,
+  maxCharsMessage,
+  paginated,
+  paginationQuerySchema,
+  sideSchema,
+  text,
+  timestampSchema,
+} from './common';
 import { userRefSchema } from './users';
 
 export const argumentSortSchema = z.enum(ARGUMENT_SORTS);
@@ -68,7 +76,7 @@ export type RepliesPage = z.infer<typeof repliesPageSchema>;
 /** POST /debates/:id/arguments and POST /arguments/:id/replies → 201 Argument */
 export const createArgumentBodySchema = z
   .object({
-    body: text(LIMITS.body),
+    body: text(LIMITS.body, { required: 'Write something first', tooLong: maxCharsMessage(LIMITS.body) }),
     imageKey: z.string().min(1).max(256).optional(),
   })
   .strict();
