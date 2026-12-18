@@ -1,7 +1,7 @@
 import type { DebateSummary } from '@consensus/shared';
 import { Pressable, Text, View } from 'react-native';
 import { SplitBar } from '../../components/SplitBar';
-import { compactNumber, percentA, timeAgo } from '../../lib/format';
+import { compactNumber, netMindShift, percentA, timeAgo } from '../../lib/format';
 import { statusLabel } from './status';
 
 type Props = { debate: DebateSummary; onPress?: () => void };
@@ -10,6 +10,9 @@ export function DebateCard({ debate, onPress }: Props) {
   const { counts } = debate;
   const votes = counts.votesA + counts.votesB;
   const pctA = percentA(counts.votesA, counts.votesB);
+  const shift = netMindShift(counts.changesToA, counts.changesToB);
+  const shiftLabel = shift.toward === 'A' ? debate.sideALabel : debate.sideBLabel;
+  const shiftColor = shift.toward === 'A' ? 'text-sideA' : shift.toward === 'B' ? 'text-sideB' : 'text-muted';
   const status = statusLabel(debate);
   return (
     <Pressable
@@ -52,8 +55,10 @@ export function DebateCard({ debate, onPress }: Props) {
       </View>
 
       <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
-        <Text className="text-base font-extrabold text-primary">
-          {compactNumber(debate.mindsChanged)} {debate.mindsChanged === 1 ? 'mind' : 'minds'} changed
+        <Text className={`text-base font-extrabold ${shiftColor}`} numberOfLines={1} style={{ writingDirection: 'auto' }}>
+          {shift.toward
+            ? `${compactNumber(shift.net)} ${shift.net === 1 ? 'mind' : 'minds'} changed toward ${shiftLabel}`
+            : 'No net mind change'}
         </Text>
         <Text className="text-sm text-muted">{compactNumber(votes)} votes</Text>
         <Text className="text-sm text-muted">{compactNumber(counts.argumentCount)} arguments</Text>

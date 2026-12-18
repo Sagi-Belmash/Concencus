@@ -1,13 +1,16 @@
 import type { DebateDetail, DebateResult } from '@consensus/shared';
 import { Text, View } from 'react-native';
 import { SplitBar } from '../../components/SplitBar';
-import { percentA } from '../../lib/format';
+import { netMindShift, percentA } from '../../lib/format';
 import { ArgumentCard } from './ArgumentCard';
 
 type Props = { debate: DebateDetail; result: DebateResult };
 
 export function ResultCard({ debate, result }: Props) {
   const pctA = percentA(result.votesA, result.votesB);
+  const shift = netMindShift(debate.counts.changesToA, debate.counts.changesToB);
+  const shiftLabel = shift.toward === 'A' ? debate.sideALabel : debate.sideBLabel;
+  const shiftColor = shift.toward === 'A' ? 'text-sideA' : shift.toward === 'B' ? 'text-sideB' : 'text-muted';
   const winner =
     result.winner === 'tie'
       ? "It's a tie"
@@ -28,8 +31,10 @@ export function ResultCard({ debate, result }: Props) {
           {100 - pctA}% · {result.votesB} votes
         </Text>
       </View>
-      <Text className="text-base font-semibold text-primary">
-        {result.mindsChanged} {result.mindsChanged === 1 ? 'mind' : 'minds'} changed
+      <Text className={`text-base font-semibold ${shiftColor}`} style={{ writingDirection: 'auto' }}>
+        {shift.toward
+          ? `${shift.net} ${shift.net === 1 ? 'mind' : 'minds'} changed toward ${shiftLabel}`
+          : 'Minds changed evenly: no net shift'}
       </Text>
       {result.mostPersuasive && (
         <View className="gap-2">

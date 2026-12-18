@@ -34,7 +34,6 @@ export function HeroRow({ debate }: Props) {
         <Text className="text-xs text-muted">{compactNumber(votesA + votesB)} votes</Text>
       </View>
       <MindChangeCounter
-        total={debate.mindsChanged}
         toA={changesToA}
         toB={changesToB}
         labelA={debate.sideALabel}

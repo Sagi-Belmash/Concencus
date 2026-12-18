@@ -20,3 +20,9 @@ export function percentA(votesA: number, votesB: number): number {
   const total = votesA + votesB;
   return total === 0 ? 50 : Math.round((votesA / total) * 100);
 }
+
+/** Net mind changes: how many more people switched to one side than to the other. */
+export function netMindShift(changesToA: number, changesToB: number): { net: number; toward: 'A' | 'B' | null } {
+  const diff = changesToA - changesToB;
+  return { net: Math.abs(diff), toward: diff > 0 ? 'A' : diff < 0 ? 'B' : null };
+}
