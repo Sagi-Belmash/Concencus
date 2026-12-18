@@ -30,6 +30,7 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
     !post.viewer.isMine &&
     !post.viewer.credited;
   const marked = post.viewer.markedHelpful;
+  const canMarkHelpful = isOpen && debate.myStance !== null && !post.viewer.isMine;
   const openAuthor = () => {
     if (post.author.username) router.push(`/u/${post.author.username}`);
   };
@@ -68,8 +69,8 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
         <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2">
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: marked, disabled: !isOpen }}
-            disabled={!isOpen || post.viewer.isMine}
+            accessibilityState={{ selected: marked, disabled: !canMarkHelpful }}
+            disabled={!canMarkHelpful}
             onPress={() => helpful.mutate({ argumentId: post.id, on: !marked })}
           >
             <Text className={`text-sm font-semibold ${marked ? 'text-primary' : 'text-muted'}`}>

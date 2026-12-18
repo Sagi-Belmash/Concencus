@@ -72,6 +72,7 @@ export function createReply(parentId: string, body: CreateArgumentBody): Promise
 function mockHelpful(argumentId: string, on: boolean): HelpfulResponse | null {
   const post = mockDb.getPost(argumentId);
   if (!post) return null;
+  if (!mockDb.getDebate(post.debateId)?.myStance) fail('NO_STANCE');
   const changed = post.viewer.markedHelpful !== on;
   const helpfulCount = Math.max(0, post.helpfulCount + (changed ? (on ? 1 : -1) : 0));
   mockDb.putPost({ ...post, helpfulCount, viewer: { ...post.viewer, markedHelpful: on } });
