@@ -15,6 +15,13 @@
       "when": 1797613581125,
       "tag": "0001_init",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797635402184,
+      "tag": "0002_stances_created_at",
+      "breakpoints": true
     }
   ]
 }
