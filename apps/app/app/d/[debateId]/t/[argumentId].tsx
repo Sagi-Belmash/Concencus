@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import Head from 'expo-router/head';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +8,7 @@ import { errorText } from '../../../../src/api/errors';
 import { mustVoteToRead, VoteToReadGate } from '../../../../src/features/debate/VoteToReadGate';
 import { StateView } from '../../../../src/features/profile/StateView';
 import { ThreadRoot } from '../../../../src/features/thread/ThreadRoot';
-import { buildThread } from '../../../../src/features/thread/buildThread';
+import { buildThread, countNodes } from '../../../../src/features/thread/buildThread';
 import { ReplyHint } from '../../../../src/features/thread/ReplyHint';
 import { ThreadHeader } from '../../../../src/features/thread/ThreadHeader';
 import { ThreadNodeView } from '../../../../src/features/thread/ThreadNodeView';
@@ -55,7 +56,7 @@ export default function ThreadScreen() {
 
     return (
       <ScrollView
-        className="flex-1 bg-bg"
+        className="flex-1 bg-surface"
         contentContainerClassName="mx-auto w-full max-w-2xl gap-4 p-4"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
         keyboardShouldPersistTaps="handled"
@@ -65,7 +66,13 @@ export default function ThreadScreen() {
             <Text className="text-sm text-primary">↑ Up the thread</Text>
           </Pressable>
         ) : null}
-        <ThreadRoot post={parent} debate={d} canReply={canReply} replyingTo={replyingTo} onReply={setReplyingTo} />
+        <ThreadRoot
+          post={parent}
+          debate={d}
+          canReply={canReply}
+          replyTotal={Math.max(countNodes(tree), replies.hasNextPage ? parent.replyCount : 0)}
+          replyingTo={replyingTo} onReply={setReplyingTo}
+        />
         <ReplyHint debate={d} />
         {tree.length === 0 ? (
           <Text className="py-6 text-center text-muted">No replies yet.</Text>
@@ -99,7 +106,10 @@ export default function ThreadScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
+    <SafeAreaView className="flex-1 bg-surface" edges={['top']}>
+      <Head>
+        <title>{debate.data ? `Thread · ${debate.data.title} · Consensus` : 'Thread · Consensus'}</title>
+      </Head>
       <ThreadHeader debateId={debateId} debate={debate.data} />
       {body()}
     </SafeAreaView>

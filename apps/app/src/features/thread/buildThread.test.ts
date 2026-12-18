@@ -1,6 +1,6 @@
 import type { Argument } from '@consensus/shared';
 import { describe, expect, it } from 'vitest';
-import { buildThread } from './buildThread';
+import { buildThread, countNodes } from './buildThread';
 
 const post = (id: string, parentId: string | null, depth = 3): Argument => ({
   id,
@@ -36,5 +36,13 @@ describe('buildThread', () => {
     expect(tree[0].children[0].children[0].post.id).toBe('c');
     expect(tree[0].children[0].children[0].children).toEqual([]);
     expect(tree).toHaveLength(1);
+  });
+});
+
+describe('countNodes', () => {
+  it('counts every reply shown, not just direct ones', () => {
+    const tree = buildThread('root', [post('a', 'root'), post('a1', 'a'), post('a1x', 'a1')]);
+    expect(countNodes(tree)).toBe(3);
+    expect(countNodes([])).toBe(0);
   });
 });
