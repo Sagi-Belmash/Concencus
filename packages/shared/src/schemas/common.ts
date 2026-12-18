@@ -22,8 +22,19 @@ export const paginated = <T extends z.ZodType>(item: T) =>
 
 export type Paginated<T> = { items: T[]; nextCursor: string | null };
 
+/** Friendly form errors. Leave out to keep Zod's defaults (API VALIDATION messages). */
+export type TextMessages = { required?: string; tooLong?: string };
+
+/** "Max 120 characters", the standard too-long message for forms. */
+export const maxCharsMessage = (max: number) => `Max ${max} characters`;
+
 /** Trimmed non-empty plain text, max `max` chars. */
-export const text = (max: number) => z.string().trim().min(1).max(max);
+export const text = (max: number, messages: TextMessages = {}) =>
+  z
+    .string()
+    .trim()
+    .min(1, messages.required === undefined ? undefined : { message: messages.required })
+    .max(max, messages.tooLong === undefined ? undefined : { message: messages.tooLong });
 
 /** Route params */
 export const idParamsSchema = z.object({ id: idSchema });
