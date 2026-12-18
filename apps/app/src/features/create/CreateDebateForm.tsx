@@ -16,6 +16,7 @@ import { HashtagPicker } from './HashtagPicker';
 import { DailyLimitNote, DailyLimitReached } from './DailyLimitNote';
 import { EndDatePicker } from './EndDatePicker';
 import { SimilarBanner } from './SimilarBanner';
+import { TagInput } from './TagInput';
 import { TextField } from './TextField';
 
 const DEFAULTS: CreateDebateInput = {
@@ -25,6 +26,7 @@ const DEFAULTS: CreateDebateInput = {
   sideBLabel: '',
   categoryId: 0,
   endsIn: 'none',
+  tags: [],
 };
 
 type Props = { onInvalid?: () => void };
@@ -126,8 +128,16 @@ export function CreateDebateForm({ onInvalid }: Props) {
             categories={categories.data ?? []}
             value={field.value || undefined}
             onChange={field.onChange}
-            error={fieldState.error ? 'Add a hashtag' : undefined}
+            error={fieldState.error ? 'Pick a topic' : undefined}
           />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="tags"
+        render={({ field, fieldState }) => (
+          <TagInput value={field.value ?? []} onChange={field.onChange} error={fieldState.error?.message} />
         )}
       />
 

@@ -1,13 +1,16 @@
 import type { DebateSummary } from '@consensus/shared';
 import { Pressable, Text, View } from 'react-native';
 import { SplitBar } from '../../components/SplitBar';
+import { TagChip } from '../../components/TagChip';
 import { hashtag } from '../../lib/hashtag';
 import { countLabel, netMindShift, percentA, timeAgo } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 
-type Props = { debate: DebateSummary; onPress?: () => void };
+const CARD_TAGS = 3;
 
-export function DebateCard({ debate, onPress }: Props) {
+type Props = { debate: DebateSummary; onPress?: () => void; onTagPress?: (tag: string) => void };
+
+export function DebateCard({ debate, onPress, onTagPress }: Props) {
   const { counts } = debate;
   const votes = counts.votesA + counts.votesB;
   const pctA = percentA(counts.votesA, counts.votesB);
@@ -22,15 +25,22 @@ export function DebateCard({ debate, onPress }: Props) {
       accessibilityRole={onPress ? 'button' : undefined}
       className="gap-3 rounded-2xl border border-border bg-bg p-4 active:bg-surface"
     >
-      <View className="flex-row items-center gap-2">
-        {debate.category ? (
-          <Text className="text-xs font-semibold text-primary">{hashtag(debate.category.name)}</Text>
-        ) : null}
-        <Text className="text-xs text-muted">
-          {debate.category ? '· ' : ''}
-          {timeAgo(debate.createdAt)}
-        </Text>
-        <View className="flex-1" />
+      <View className="flex-row items-start gap-2">
+        <View className="flex-1 flex-row flex-wrap items-center gap-1.5">
+          {debate.category ? (
+            <Text className="text-xs font-semibold text-primary">{hashtag(debate.category.name)}</Text>
+          ) : null}
+          {debate.tags.slice(0, CARD_TAGS).map((t) => (
+            <TagChip key={t} tag={t} onPress={onTagPress ? () => onTagPress(t) : undefined} />
+          ))}
+          {debate.tags.length > CARD_TAGS ? (
+            <Text className="text-xs text-muted">+{debate.tags.length - CARD_TAGS}</Text>
+          ) : null}
+          <Text className="text-xs text-muted">
+            {debate.category || debate.tags.length ? '· ' : ''}
+            {timeAgo(debate.createdAt)}
+          </Text>
+        </View>
         {status ? (
           <Text className={`text-xs font-semibold ${status === 'Closed' ? 'text-danger' : 'text-muted'}`}>
             {status}
