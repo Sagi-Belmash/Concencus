@@ -33,6 +33,10 @@ export default defineConfig(
           selector: 'Literal[value=/(^|\\s)-?(pl|pr|ml|mr)-/]',
           message: 'Use ps-/pe-/ms-/me- (start/end) instead of pl-/pr-/ml-/mr- for RTL support.',
         },
+        {
+          selector: 'TemplateElement[value.raw=/(^|\\s)-?(pl|pr|ml|mr)-/]',
+          message: 'Use ps-/pe-/ms-/me- (start/end) instead of pl-/pr-/ml-/mr- for RTL support.',
+        },
       ],
     },
   },
