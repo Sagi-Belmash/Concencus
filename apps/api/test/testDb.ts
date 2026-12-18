@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import {
   argumentsTable,
   blocks,
+  categories,
   createDb,
   debates,
   type Db,
@@ -60,13 +61,14 @@ export async function makeUser(db: Db): Promise<string> {
 export async function makeDebate(
   db: Db,
   authorId: string,
-  opts: { status?: string; endsAt?: Date } = {},
+  opts: { status?: string; endsAt?: Date; categoryId?: number; title?: string } = {},
 ): Promise<string> {
   const [d] = await db
     .insert(debates)
     .values({
       authorId,
-      title: `Debate ${randomUUID()}`,
+      title: opts.title ?? `Debate ${randomUUID()}`,
+      categoryId: opts.categoryId ?? null,
       sideALabel: 'Yes',
       sideBLabel: 'No',
       status: opts.status ?? 'open',
@@ -141,4 +143,14 @@ export async function makeReply(
 /** `blockerId` blocks `blockedId`. */
 export async function makeBlock(db: Db, blockerId: string, blockedId: string) {
   await db.insert(blocks).values({ blockerId, blockedId });
+}
+
+/** A fresh category. Filter the feed by its slug to see only one test's debates. */
+export async function makeCategory(db: Db): Promise<{ id: number; slug: string }> {
+  const slug = `c-${randomUUID().slice(0, 8)}`;
+  const [c] = await db
+    .insert(categories)
+    .values({ slug, name: `Category ${slug}` })
+    .returning({ id: categories.id, slug: categories.slug });
+  return c!;
 }
