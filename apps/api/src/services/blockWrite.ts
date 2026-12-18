@@ -1,6 +1,6 @@
 import { blocks, users, type Db } from '@consensus/db';
 import { AppError, type BlockResponse } from '@consensus/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 
 /**
  * PUT/DELETE /blocks/:userId. Both are idempotent.
@@ -14,8 +14,11 @@ export async function setBlock(
   if (blockerId === blockedId) throw new AppError('VALIDATION', 'You cannot block yourself');
 
   if (on) {
-    // Deleted accounts can still be blocked: their old posts stay visible as "Deleted user".
-    const [target] = await db.select({ id: users.id }).from(users).where(eq(users.id, blockedId));
+    // Deleted accounts can't be blocked: account deletion clears every block involving them.
+    const [target] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.id, blockedId), isNull(users.deletedAt), ne(users.status, 'deleted')));
     if (!target) throw new AppError('NOT_FOUND', 'User not found');
     await db.insert(blocks).values({ blockerId, blockedId }).onConflictDoNothing();
   } else {

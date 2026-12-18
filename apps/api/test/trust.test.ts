@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { blocks, reports, type Db } from '@consensus/db';
+import { blocks, reports, users, type Db } from '@consensus/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type App } from '../src/app';
@@ -120,6 +120,19 @@ describe('PUT/DELETE /blocks/:userId', () => {
     expect(anon.statusCode).toBe(401);
     const bad = await app.inject({ method: 'PUT', url: '/v1/blocks/nope', headers: as(me) });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('404 when blocking a deleted account; unblocking still works', async () => {
+    const me = await makeUser(db);
+    const gone = await makeUser(db);
+    await db.update(users).set({ status: 'deleted', deletedAt: new Date() }).where(eq(users.id, gone));
+    const url = `/v1/blocks/${gone}`;
+    const put = await app.inject({ method: 'PUT', url, headers: as(me) });
+    expect(put.json()).toMatchObject({ code: 'NOT_FOUND' });
+    expect(await isBlocked(me, gone)).toBe(false);
+    const del = await app.inject({ method: 'DELETE', url, headers: as(me) });
+    expect(del.statusCode).toBe(200);
+    expect(del.json()).toEqual({ userId: gone, blocked: false });
   });
 });
 
