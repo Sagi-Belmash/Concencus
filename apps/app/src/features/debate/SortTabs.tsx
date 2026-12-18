@@ -15,7 +15,7 @@ export function SortTabs({ value, onChange }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: s === value }}
           onPress={() => onChange(s)}
-          className={`rounded-full px-3 py-1 ${s === value ? 'bg-fg' : 'bg-surface'}`}
+          className={`rounded-full px-3 py-1 ${s === value ? 'bg-fg' : 'bg-bg'}`}
         >
           <Text className={`text-xs font-semibold ${s === value ? 'text-bg' : 'text-muted'}`}>{LABELS[s]}</Text>
         </Pressable>
