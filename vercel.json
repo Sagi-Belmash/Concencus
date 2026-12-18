@@ -1,0 +1,6 @@
+{
+  "installCommand": "pnpm i --frozen-lockfile",
+  "buildCommand": "pnpm build:web",
+  "outputDirectory": "apps/app/dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
