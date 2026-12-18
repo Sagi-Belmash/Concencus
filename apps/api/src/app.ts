@@ -6,6 +6,7 @@ import { dbPlugin } from './plugins/db';
 import { errorsPlugin } from './plugins/errors';
 import { redisPlugin } from './plugins/redis';
 import { healthRoutes } from './routes/health';
+import { voteRoutes } from './routes/votes';
 
 export async function buildApp(env: Env) {
   const app = Fastify({
@@ -28,6 +29,7 @@ export async function buildApp(env: Env) {
   await app.register(
     async (v1) => {
       await v1.register(healthRoutes);
+      await v1.register(voteRoutes);
     },
     { prefix: '/v1' },
   );
