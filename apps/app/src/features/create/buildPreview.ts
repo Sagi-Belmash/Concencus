@@ -10,6 +10,7 @@ export function buildPreview(v: Partial<CreateDebateInput>, categories: Category
     sideALabel: v.sideALabel?.trim() || 'Side A',
     sideBLabel: v.sideBLabel?.trim() || 'Side B',
     category: categories.find((c) => c.id === v.categoryId) ?? null,
+    tags: [],
     author: {
       id: me?.id ?? null,
       username: me?.username ?? null,

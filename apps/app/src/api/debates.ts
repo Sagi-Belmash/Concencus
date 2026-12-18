@@ -48,6 +48,7 @@ function mockCreateDebate(body: CreateDebateBody): DebateDetail {
     description: body.description ? body.description : null,
     sideALabel: body.sideALabel,
     sideBLabel: body.sideBLabel,
+    tags: body.tags,
     category,
     author: { id: me.id, username: me.username, displayName: me.displayName, avatarUrl: me.avatarUrl },
     status: 'open',

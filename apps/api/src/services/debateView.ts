@@ -1,10 +1,20 @@
-import { categories, debates, users, type Db, type Tx } from '@consensus/db';
+import { categories, debates, debateTags, tags, users, type Db, type Tx } from '@consensus/db';
 import type { DebateStatus, DebateSummary } from '@consensus/shared';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import { toUserRef, userRefColumns } from './userRef';
 
 /** Past ends_at but the close job hasn't run yet: still closed for readers (§2.10). */
 export const debateEnded = sql<boolean>`coalesce(${debates.endsAt} <= now(), false)`;
+
+/**
+ * The debate's hashtags, sorted by code point (same as the mocks). A correlated subquery,
+ * so every select keeps its joins. Cast to text[]: postgres-js can't parse citext[].
+ */
+export const debateTagNames = sql<string[]>`coalesce((
+  select array_agg(${tags.name}::text order by ${tags.name}::text collate "C")
+  from ${debateTags} join ${tags} on ${tags.id} = ${debateTags.tagId}
+  where ${debateTags.debateId} = ${debates.id}
+), '{}')`;
 
 function summaryColumns(sortKey: SQL<string>) {
   return {
@@ -26,6 +36,7 @@ function summaryColumns(sortKey: SQL<string>) {
     categoryId: categories.id,
     categorySlug: categories.slug,
     categoryName: categories.name,
+    tags: debateTagNames,
     ...userRefColumns,
     sortKey,
   };
@@ -65,6 +76,7 @@ export function toSummary(row: DebateRowView): DebateSummary {
       row.categoryId !== null && row.categorySlug !== null && row.categoryName !== null
         ? { id: row.categoryId, slug: row.categorySlug, name: row.categoryName }
         : null,
+    tags: row.tags,
     author: toUserRef(row),
     status: effectiveStatus(row),
     counts,

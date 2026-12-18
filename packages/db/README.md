@@ -23,6 +23,8 @@ Notes:
 - `reconcileCounters` locks each drifted row, then recounts, so it is safe on a live DB. It returns the drifted ids; alert if any.
 - Duplicate check (A3): use `title % $1` with `set pg_trgm.similarity_threshold = 0.6` so the GIN index is used.
 - The arguments table is exported as `argumentsTable`, because `arguments` is reserved in JS strict mode.
+- Lock order for writers: **debates → tags/debate_tags → arguments → users**.
+- Tags: `tags.name` is stored normalised by `tagSchema` (citext unique as a backstop). Unused tags are kept. Max `MAX_TAGS_PER_DEBATE` per debate is checked by the API, not the DB.
 - `root_id` is null on top-level rows. The API returns `rootId = root_id ?? id`.
 - Reply depth is stored as `min(parent.depth + 1, 3)`. A CHECK constraint enforces 0–3.
 - Seed logins: `auth_id = seed_<name>`. Real users are created by C2's upsert on first sign-in.
