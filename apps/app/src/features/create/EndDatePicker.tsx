@@ -1,5 +1,5 @@
 import type { EndOption } from '@consensus/shared';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { addDays, endOptionFor, endsAtFor, MAX_END_DAYS, sameDay } from '../../lib/endDate';
 import { Calendar } from './Calendar';
@@ -10,14 +10,15 @@ const fmt = (d: Date) =>
   d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 export function EndDatePicker({ value, onChange }: Props) {
-  const now = useMemo(() => new Date(), []);
+  // Read every render: the tab stays mounted and the server measures endsIn from submit time.
+  const now = new Date();
   const [picked, setPicked] = useState<Date | null>(null);
   const endsAt = endsAtFor(value, now);
   const hasEnd = value !== 'none';
 
   const pick = (d: Date) => {
     setPicked(d);
-    onChange(endOptionFor(d, now));
+    onChange(endOptionFor(d, new Date()));
   };
   const setHasEnd = (on: boolean) => {
     if (!on) {

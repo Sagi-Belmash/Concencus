@@ -83,7 +83,7 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true, showSid
         <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2">
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: marked, disabled: !canMarkHelpful }}
+            accessibilityState={{ selected: marked, disabled: !canMarkHelpful && !needsVoteToMark }}
             disabled={!canMarkHelpful && !needsVoteToMark}
             onPress={onStrongPoint}
           >

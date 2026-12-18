@@ -41,7 +41,7 @@ export default function PublicProfileScreen() {
           bio={p.blockedByMe ? null : p.bio}
         />
         {p.blockedByMe ? (
-          <Text className="rounded-xl bg-surface p-3 text-muted">
+          <Text className="rounded-xl bg-surface p-3 text-muted" style={{ writingDirection: 'auto' }}>
             You blocked {p.displayName}. You won&apos;t see their arguments or replies. Unblock from the ⋯ menu.
           </Text>
         ) : null}
