@@ -117,9 +117,12 @@ describe('DELETE /v1/me', () => {
     expect(clerkDelete).toHaveBeenCalledTimes(1);
     expect(clerkDelete).toHaveBeenCalledWith(authId);
 
+    // The auth plugin now refuses deleted accounts, so a repeat call is 401 and changes nothing.
     const again = await del(me);
-    expect(again.statusCode).toBe(204);
+    expect(again.statusCode).toBe(401);
+    expect(again.json()).toMatchObject({ code: 'UNAUTHENTICATED' });
     expect(clerkDelete).toHaveBeenCalledTimes(1);
+    expect((await getUser(me)).username).toBe(u.username);
   });
 
   it('clears only the image keys the deleter confirmed', async () => {

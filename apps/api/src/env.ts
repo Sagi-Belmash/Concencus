@@ -8,6 +8,8 @@ const schema = z.object({
   CORS_ORIGIN: z.string().default('*'),
   CLERK_SECRET_KEY: z.string().optional(),
   CLERK_PUBLISHABLE_KEY: z.string().optional(),
+  // Optional PEM public key: verifies Clerk session tokens without a network call.
+  CLERK_JWT_KEY: z.string().optional(),
   R2_ACCOUNT_ID: z.string().optional(),
   R2_ACCESS_KEY_ID: z.string().optional(),
   R2_SECRET_ACCESS_KEY: z.string().optional(),
@@ -15,7 +17,7 @@ const schema = z.object({
   R2_PUBLIC_URL: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   SENTRY_DSN: z.string().optional(),
-  // Read directly by services/currentUser.ts; '1' enables the x-user-id stub outside production.
+  // Read directly by plugins/authStub.ts; '1' enables the x-user-id stub outside production.
   AUTH_STUB: z.string().optional(),
 });
 
