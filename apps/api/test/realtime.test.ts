@@ -66,16 +66,17 @@ const vote = (debateId: string, userId: string, side: 'A' | 'B') =>
   });
 
 describe('realtime /v1/ws', () => {
-  it('a vote over HTTP reaches a subscribed socket as counts.updated; others debates stay quiet', async () => {
+  it('a vote over HTTP reaches a subscribed socket as counts.updated; other debates stay quiet', async () => {
     const d = await makeDebate(db, await makeUser(db));
     const other = await makeDebate(db, await makeUser(db));
     const c = await connect();
     c.send({ type: 'subscribe', debateId: d });
     await c.sync();
 
+    const [voter, otherVoter] = [await makeUser(db), await makeUser(db)];
     const started = Date.now();
-    expect((await vote(d, await makeUser(db), 'A')).statusCode).toBe(201);
-    expect((await vote(other, await makeUser(db), 'A')).statusCode).toBe(201);
+    expect((await vote(d, voter, 'A')).statusCode).toBe(201);
+    expect((await vote(other, otherVoter, 'A')).statusCode).toBe(201);
     await until(() => c.of('counts.updated').length === 1);
     expect(Date.now() - started).toBeLessThan(1000);
     expect(c.of('counts.updated')[0]).toMatchObject({ debateId: d, counts: { votesA: 1, votesB: 0 } });
@@ -88,14 +89,19 @@ describe('realtime /v1/ws', () => {
     c.send({ type: 'subscribe', debateId: d });
     await c.sync();
 
-    for (let i = 0; i < 5; i++) await vote(d, await makeUser(db), i % 2 ? 'B' : 'A');
-    await until(() => c.of('counts.updated').at(-1)?.type === 'counts.updated' && lastVotes() === 5, 3000);
+    const voters = await Promise.all(Array.from({ length: 5 }, () => makeUser(db)));
+    const started = Date.now();
+    for (const [i, u] of voters.entries()) await vote(d, u, i % 2 ? 'B' : 'A');
+    const elapsed = Date.now() - started;
+    await until(() => lastVotes() === 5, 3000);
     function lastVotes() {
       const e = c.of('counts.updated').at(-1);
       return e?.type === 'counts.updated' ? e.counts.votesA + e.counts.votesB : 0;
     }
-    // Five votes inside one window: the leading event + one trailing event with the final counts.
-    expect(c.of('counts.updated').length).toBeLessThanOrEqual(2);
+    // Leading event + at most one per window the votes spanned; the last one has the final counts.
+    const sent = c.of('counts.updated').length;
+    expect(sent).toBeLessThan(5);
+    expect(sent).toBeLessThanOrEqual(1 + Math.ceil(elapsed / COUNTS_THROTTLE_MS));
     expect(c.of('counts.updated').at(-1)).toMatchObject({ counts: { votesA: 3, votesB: 2 } });
     c.ws.close();
   }, 10_000);
