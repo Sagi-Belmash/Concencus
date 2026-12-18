@@ -48,7 +48,7 @@ export function PostMenu({ targetType, targetId, author }: Props) {
               className={item}
               onPress={() => {
                 setOpen(false);
-                setReporting(true);
+                requireAuth(() => setReporting(true));
               }}
             >
               <Text className="text-fg">Report</Text>

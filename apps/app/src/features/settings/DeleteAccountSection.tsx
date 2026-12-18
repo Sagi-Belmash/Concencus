@@ -1,20 +1,17 @@
 import { DELETED_USER_LABEL } from '@consensus/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { deleteMe } from '../../api/users';
 
-export function DeleteAccountSection() {
+export function DeleteAccountSection({ onDeleted }: { onDeleted: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false);
-  const qc = useQueryClient();
   const del = useMutation({
     mutationFn: deleteMe,
-    onSuccess: () => {
+    onSuccess: async () => {
       setConfirming(false);
-      qc.clear();
-      router.replace('/sign-in');
+      await onDeleted();
     },
   });
 
