@@ -26,3 +26,4 @@ Checks: `pnpm typecheck && pnpm lint && pnpm test`
 - `app.db` (Drizzle) and `app.redis` (ioredis) are decorated on the Fastify instance.
 - Prod DB: `.env.neon` (gitignored) holds the Neon URL. Render runs `pnpm db:migrate` on every deploy.
 - Lint enforces start/end spacing (`ps-4`, not `pl-4`) in app/ui code.
+- Until Clerk lands, `AUTH_STUB=1` in `.env` (never in production; ignored when `NODE_ENV=production`) lets the `x-user-id` header (a `users.id` uuid, e.g. from `pnpm db:seed`) act as the signed-in user: `curl -X POST localhost:3000/v1/debates/<debateId>/stance -H 'content-type: application/json' -H 'x-user-id: <userId>' -H 'Idempotency-Key: test-1' -d '{"side":"A"}'`
