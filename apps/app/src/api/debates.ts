@@ -13,6 +13,7 @@ import { api, newIdempotencyKey } from './client';
 import { USE_MOCKS } from './config';
 import { mockDb } from './mock/db';
 import { fail, respond } from './mock/respond';
+import { viewDebate } from './mock/viewer';
 
 export function getCategories(): Promise<CategoriesResponse> {
   if (USE_MOCKS) return respond(mockCategories);
@@ -25,7 +26,7 @@ export function getFeed(sort: FeedSort, category: string | null, cursor?: string
 }
 
 export function getDebate(id: string): Promise<DebateDetail> {
-  if (USE_MOCKS) return respond(() => mockDb.getDebate(id));
+  if (USE_MOCKS) return respond(() => viewDebate(mockDb.getDebate(id)));
   return api('GET', `/debates/${id}`);
 }
 
@@ -58,6 +59,8 @@ function mockCreateDebate(body: CreateDebateBody): DebateDetail {
     myStance: null,
     nextMindChangeAt: null,
     editableUntil: new Date(now + EDIT_WINDOW_MS).toISOString(),
+    argumentCountA: 0,
+    argumentCountB: 0,
     labelsLocked: false,
     isMine: true,
     result: null,

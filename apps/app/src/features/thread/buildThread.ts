@@ -23,3 +23,7 @@ export function buildThread(rootId: string, items: Argument[], maxLevel: number 
   };
   return build(rootId, 1);
 }
+
+export function countNodes(nodes: ThreadNode[]): number {
+  return nodes.reduce((n, node) => n + 1 + countNodes(node.children), 0);
+}

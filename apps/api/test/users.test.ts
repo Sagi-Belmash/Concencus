@@ -152,3 +152,21 @@ async function castAndPost(userId: string, debateId: string) {
   await castStance(db, { userId, debateId, side: 'A' });
   await createArgument(db, { userId, debateId, body: 'kept text' });
 }
+
+describe('PATCH /me avatarKey', () => {
+  it('only your own upload; null removes the avatar', async () => {
+    const me = await makeUser(db);
+    const other = await makeUser(db);
+    const patchAvatar = (avatarKey: string | null) =>
+      app.inject({ method: 'PATCH', url: '/v1/me', headers: as(me), payload: { avatarKey } });
+
+    const stolen = await patchAvatar(`u/${other}/0b6f1c1e-1b2c-4c1a-9a55-3f4e5d6c7b8a.png`);
+    expect(stolen.statusCode).toBe(400);
+    expect(stolen.json()).toMatchObject({ code: 'VALIDATION', message: 'Invalid image' });
+
+    expect((await patchAvatar(`u/${me}/0b6f1c1e-1b2c-4c1a-9a55-3f4e5d6c7b8a.png`)).statusCode).toBe(200);
+    expect((await patchAvatar(null)).statusCode).toBe(200);
+    const [row] = await db.select({ k: users.avatarKey }).from(users).where(eq(users.id, me));
+    expect(row?.k).toBeNull();
+  });
+});

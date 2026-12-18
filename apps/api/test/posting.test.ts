@@ -71,13 +71,12 @@ describe('createArgument', () => {
     expect(created && 'argument' in created && created.argument).not.toHaveProperty('viewer');
   });
 
-  it('an image starts pending (no imageUrl until approved)', async () => {
+  it('an image is saved as ok (no automated moderation)', async () => {
     const d = await makeDebate(db, await makeUser(db));
     const me = await makeVoter(db, d, 'A');
-    const post = await createArgument(db, { userId: me, debateId: d, body: 'pic', imageKey: 'u/1.jpg' });
-    expect(post.imageUrl).toBeNull();
+    const post = await createArgument(db, { userId: me, debateId: d, body: 'pic', imageKey: `u/${me}/a1.jpg` });
     const [row] = await db.select().from(argumentsTable).where(eq(argumentsTable.id, post.id));
-    expect(row).toMatchObject({ imageKey: 'u/1.jpg', imageStatus: 'pending' });
+    expect(row).toMatchObject({ imageKey: `u/${me}/a1.jpg`, imageStatus: 'ok' });
   });
 
   it('refuses closed, ended, locked and removed debates', async () => {
@@ -183,5 +182,27 @@ describe('createReply', () => {
       'NOT_FOUND',
     );
     await db.update(argumentsTable).set({ status: 'visible' }).where(eq(argumentsTable.id, root.id));
+  });
+});
+
+describe('image keys (C4: keys are u/<userId>/<uuid>.<ext>)', () => {
+  it('only your own upload can be attached, to arguments and replies', async () => {
+    const d = await makeDebate(db, await makeUser(db));
+    const me = await makeVoter(db, d, 'A');
+    const other = await makeVoter(db, d, 'B');
+    const root = await createArgument(db, { userId: me, debateId: d, body: 'root' });
+    const bad = [
+      `u/${other}/0b6f1c1e-1b2c-4c1a-9a55-3f4e5d6c7b8a.jpg`, // someone else's
+      `u/${me}/../${other}/x.jpg`, // walks out of my folder
+      `u/${me}/sub/x.jpg`,
+      `${me}/x.jpg`,
+      'x.jpg',
+    ];
+    for (const imageKey of bad) {
+      expect(await codeOf(createArgument(db, { userId: me, debateId: d, body: 'x', imageKey }))).toBe('VALIDATION');
+      expect(await codeOf(createReply(db, { userId: me, parentId: root.id, body: 'x', imageKey }))).toBe('VALIDATION');
+    }
+    const ok = `u/${me}/0b6f1c1e-1b2c-4c1a-9a55-3f4e5d6c7b8a.webp`;
+    expect(await codeOf(createReply(db, { userId: me, parentId: root.id, body: 'x', imageKey: ok }))).toBe('ok');
   });
 });

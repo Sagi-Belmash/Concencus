@@ -1,5 +1,6 @@
 import type { Argument, DebateDetail } from '@consensus/shared';
 import { Pressable, Text, View } from 'react-native';
+import { countLabel } from '../../lib/format';
 import { ArgumentCard } from '../debate/ArgumentCard';
 import { ReplyComposer } from './ReplyComposer';
 
@@ -7,11 +8,13 @@ type Props = {
   post: Argument;
   debate: DebateDetail;
   canReply: boolean;
+  /** Replies shown under the root (all levels). */
+  replyTotal: number;
   replyingTo: string | null;
   onReply: (id: string | null) => void;
 };
 
-export function ThreadRoot({ post, debate, canReply, replyingTo, onReply }: Props) {
+export function ThreadRoot({ post, debate, canReply, replyTotal, replyingTo, onReply }: Props) {
   const replying = replyingTo === post.id;
   return (
     <View className="gap-2">
@@ -33,7 +36,7 @@ export function ThreadRoot({ post, debate, canReply, replyingTo, onReply }: Prop
         </Pressable>
       ) : null}
       <Text className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted">
-        {post.replyCount} {post.replyCount === 1 ? 'reply' : 'replies'}
+        {countLabel(replyTotal, 'reply', 'replies')}
       </Text>
     </View>
   );

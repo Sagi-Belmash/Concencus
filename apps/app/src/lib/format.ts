@@ -16,6 +16,11 @@ export function compactNumber(n: number): string {
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
+/** "1 vote", "12 votes", "1.2k votes". */
+export function countLabel(n: number, one: string, many: string): string {
+  return `${compactNumber(n)} ${n === 1 ? one : many}`;
+}
+
 export function percentA(votesA: number, votesB: number): number {
   const total = votesA + votesB;
   return total === 0 ? 50 : Math.round((votesA / total) * 100);

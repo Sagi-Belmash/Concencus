@@ -28,7 +28,7 @@ sign in → feed → open debate → vote (confirm) → read the other side → 
 8. Create debate: any signed-in user, **max 3 per day** (`DAILY_DEBATE_LIMIT`). Duplicate check via `pg_trgm` similarity > 0.6 on open debates → app offers "Join that one instead?".
 9. Edit debate: title + description editable for **10 minutes** after creation. Side labels are **locked from the first vote** (and never editable after the 10 min).
 10. Optional end date at creation: none | 1d | 3d | 7d | 30d → `ends_at`. After `ends_at` the debate is `closed`: read-only (no votes, mind changes, arguments, replies). The API checks `ends_at` on every write; a job also flips status. Closed debates show a result card: final split, winner, minds changed, most persuasive argument.
-11. All topics allowed. Every debate/argument/reply text is checked by the moderation job; flagged → `status = 'hidden'`.
+11. All topics allowed. **Hackathon: no automated moderation** (no moderation job, no OpenAI). Moderation is manual: users report, moderators hide/restore in the admin console. New images are saved as `image_status = 'ok'`.
 12. Posts: plain text + clickable URLs + **max 1 image**. Never render HTML.
 13. Replies thread **3 levels deep** (`depth` 0 = argument, 1–3 = replies). Deeper → "Continue thread" opens `/d/[debateId]/t/[argumentId]`.
 14. Argument ranking (per side), default sort "top":
@@ -181,7 +181,7 @@ Each person runs their agents in separate git worktrees/branches and is the inte
 - **C1 Scaffold + infra**: monorepo, pnpm workspaces, docker compose, scripts (§5), Fastify bootstrap, error plugin, `/health`, CI (typecheck/lint/test), deploy: Render (API), Neon, Render Key Value, Vercel (web), env vars, cron pinger. Scaffold pushed by **T+0:20**.
 - **C2 Auth + accounts**: Clerk in app (sign-in screen, token on every request, route guards) and API (JWT verify plugin, user upsert on first request), rate-limit plugin (Redis), idempotency plugin, account delete + export + purge job.
 - **C3 Realtime + jobs**: WebSocket server + Redis pub/sub + `useRealtime` hook + polling fallback, BullMQ setup, jobs: trending score (5 min), close debates at `ends_at`, nightly count reconciliation, vote-burst anomaly flag.
-- **C4 Trust + media**: uploads (R2 presign, image resize client util `src/media/`), moderation job for text + images, reports, blocks endpoints, admin console (web-only: report queue, hide/restore, lock debate, suspend user).
+- **C4 Trust + media**: uploads (R2 presign, image resize client util `src/media/`), reports (automated moderation cut for the hackathon), blocks endpoints, admin console (web-only: report queue, hide/restore, lock debate, suspend user).
 
 ### Designer — Look and feel (owns `packages/ui`, `apps/app/assets`, `apps/api/src/og`)
 - **D1 Tokens**: `packages/ui/tokens.ts` + NativeWind/Tailwind config: colors (incl. `sideA`, `sideB`, light + dark), type scale, spacing, radius, shadows, motion durations. Placeholder tokens by **T+0:30**, final by **T+1:30**.
@@ -217,7 +217,7 @@ REDIS_URL=               # Render Key Value (prod) / local docker
 CLERK_SECRET_KEY=
 CLERK_PUBLISHABLE_KEY=
 R2_ACCOUNT_ID= R2_ACCESS_KEY_ID= R2_SECRET_ACCESS_KEY= R2_BUCKET= R2_PUBLIC_URL=
-OPENAI_API_KEY=          # moderation
+OPENAI_API_KEY=          # unused: automated moderation cut for the hackathon
 SENTRY_DSN=
 # app
 EXPO_PUBLIC_API_URL=

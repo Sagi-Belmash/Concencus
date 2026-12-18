@@ -4,10 +4,9 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { newIdempotencyKey } from '../../api/client';
 import { errorText } from '../../api/errors';
-import { useRequireAuth } from '../../auth';
+import { useAuthState, useRequireAuth } from '../../auth';
 import { useVote } from '../../hooks/useVote';
-import { ActionButton } from './ActionButton';
-import { VoteConfirmSheet } from './VoteConfirmSheet';
+import { HoldToVoteButton } from './HoldToVoteButton';
 
 type Props = { debate: DebateDetail };
 
@@ -24,7 +23,8 @@ function cooldownText(nextAt: string | null): string | null {
 export function VotePanel({ debate }: Props) {
   const vote = useVote(debate.id);
   const requireAuth = useRequireAuth();
-  const [picked, setPicked] = useState<Side | null>(null);
+  const { signedIn } = useAuthState();
+  const [tooShort, setTooShort] = useState(false);
   const keyRef = useRef<{ side: Side; key: string } | null>(null);
 
   if (debate.myStance) {
@@ -37,45 +37,49 @@ export function VotePanel({ debate }: Props) {
         </Text>
         <Text className="text-sm text-muted" style={{ writingDirection: 'auto' }}>
           {cooldown ??
-            `Read the ${labelOf(debate, other)} side. If an argument convinces you, tap "This changed my mind".`}
+            `Read the other side ("${labelOf(debate, other)}"). If an argument convinces you, tap "This changed my mind".`}
         </Text>
       </View>
     );
   }
 
-  const open = (side: Side) => {
-    if (keyRef.current?.side !== side) keyRef.current = { side, key: newIdempotencyKey() };
+  const cast = (side: Side) => {
+    const attempt = keyRef.current?.side === side ? keyRef.current : { side, key: newIdempotencyKey() };
+    keyRef.current = attempt;
+    setTooShort(false);
     vote.reset();
-    setPicked(side);
-  };
-  const confirm = () => {
-    if (!picked || !keyRef.current) return;
     vote.mutate(
-      { side: picked, idempotencyKey: keyRef.current.key },
-      {
-        onSuccess: () => {
-          keyRef.current = null;
-          setPicked(null);
-        },
-      },
+      { side, idempotencyKey: attempt.key },
+      { onSuccess: () => (keyRef.current = null) },
     );
   };
+  const pendingSide = vote.isPending ? (vote.variables?.side ?? null) : null;
 
   return (
-    <View className="gap-3 rounded-2xl border border-border bg-surface p-4">
+    <View className="gap-3 rounded-2xl border border-border bg-bg p-4">
       <Text className="text-base font-semibold text-fg">Where do you stand?</Text>
       <View className="flex-row gap-3">
-        <ActionButton label={debate.sideALabel} variant="sideA" onPress={() => requireAuth(() => open('A'))} className="flex-1" />
-        <ActionButton label={debate.sideBLabel} variant="sideB" onPress={() => requireAuth(() => open('B'))} className="flex-1" />
+        {(['A', 'B'] as const).map((side) => (
+          <HoldToVoteButton
+            key={side}
+            side={side}
+            label={labelOf(debate, side)}
+            pending={pendingSide === side}
+            disabled={vote.isPending && pendingSide !== side}
+            onConfirm={() => requireAuth(() => cast(side))}
+            onTooShort={() => setTooShort(true)}
+            className="flex-1"
+          />
+        ))}
       </View>
-      <VoteConfirmSheet
-        side={picked}
-        label={picked ? labelOf(debate, picked) : ''}
-        pending={vote.isPending}
-        error={vote.isError ? errorText(vote.error) : null}
-        onConfirm={confirm}
-        onClose={() => setPicked(null)}
-      />
+      <Text className={`text-sm ${tooShort ? 'text-danger' : 'text-muted'}`}>
+        {!signedIn
+          ? 'Sign in to vote. Hold your side for 1 second, then release.'
+          : tooShort
+            ? 'Too quick. Hold your side for a full second, then release.'
+            : 'Hold your side for 1 second, then release. You can only switch later if an argument changes your mind.'}
+      </Text>
+      {vote.isError && <Text className="text-sm text-danger">{errorText(vote.error)}</Text>}
     </View>
   );
 }

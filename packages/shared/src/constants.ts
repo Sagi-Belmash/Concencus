@@ -52,6 +52,8 @@ export const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,30}$/;
 
 export const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type ImageContentType = (typeof IMAGE_CONTENT_TYPES)[number];
+/** Max upload size. The presigned PUT signs content-length, so R2 refuses anything else. */
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 export const IDEMPOTENCY_TTL_S = 24 * 60 * 60;

@@ -1,8 +1,9 @@
 import type { DebateSummary } from '@consensus/shared';
 import { Pressable, Text, View } from 'react-native';
 import { SplitBar } from '../../components/SplitBar';
-import { compactNumber, netMindShift, percentA, timeAgo } from '../../lib/format';
-import { statusLabel } from './status';
+import { hashtag } from '../../lib/hashtag';
+import { countLabel, netMindShift, percentA, timeAgo } from '../../lib/format';
+import { statusLabel } from '../../lib/status';
 
 type Props = { debate: DebateSummary; onPress?: () => void };
 
@@ -23,9 +24,12 @@ export function DebateCard({ debate, onPress }: Props) {
     >
       <View className="flex-row items-center gap-2">
         {debate.category ? (
-          <Text className="text-xs font-semibold uppercase text-muted">{debate.category.name}</Text>
+          <Text className="text-xs font-semibold text-primary">{hashtag(debate.category.name)}</Text>
         ) : null}
-        <Text className="text-xs text-muted">· {timeAgo(debate.createdAt)}</Text>
+        <Text className="text-xs text-muted">
+          {debate.category ? '· ' : ''}
+          {timeAgo(debate.createdAt)}
+        </Text>
         <View className="flex-1" />
         {status ? (
           <Text className={`text-xs font-semibold ${status === 'Closed' ? 'text-danger' : 'text-muted'}`}>
@@ -40,28 +44,32 @@ export function DebateCard({ debate, onPress }: Props) {
 
       <View className="gap-1.5">
         <View className="flex-row justify-between gap-3">
-          <Text className="flex-1 text-sm font-semibold text-sideA" numberOfLines={1} style={{ writingDirection: 'auto' }}>
-            {debate.sideALabel} · {pctA}%
-          </Text>
-          <Text
-            className="flex-1 text-end text-sm font-semibold text-sideB"
-            numberOfLines={1}
-            style={{ writingDirection: 'auto' }}
-          >
-            {100 - pctA}% · {debate.sideBLabel}
-          </Text>
+          <View className="flex-1 flex-row items-center gap-1">
+            <Text className="flex-shrink text-sm font-semibold text-sideA" numberOfLines={1} style={{ writingDirection: 'auto' }}>
+              {debate.sideALabel}
+            </Text>
+            {votes > 0 && <Text className="flex-shrink-0 text-sm font-bold text-sideA">{pctA}%</Text>}
+          </View>
+          <View className="flex-1 flex-row items-center justify-end gap-1">
+            {votes > 0 && <Text className="flex-shrink-0 text-sm font-bold text-sideB">{100 - pctA}%</Text>}
+            <Text className="flex-shrink text-end text-sm font-semibold text-sideB" numberOfLines={1} style={{ writingDirection: 'auto' }}>
+              {debate.sideBLabel}
+            </Text>
+          </View>
         </View>
         <SplitBar votesA={counts.votesA} votesB={counts.votesB} />
       </View>
 
-      <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
-        <Text className={`text-base font-extrabold ${shiftColor}`} numberOfLines={1} style={{ writingDirection: 'auto' }}>
+      <View className="gap-1">
+        <Text className={`text-base font-extrabold ${shiftColor}`} numberOfLines={2} style={{ writingDirection: 'auto' }}>
           {shift.toward
-            ? `${compactNumber(shift.net)} ${shift.net === 1 ? 'mind changer' : 'mind changers'} toward ${shiftLabel}`
+            ? `${countLabel(shift.net, 'mind changer', 'mind changers')} toward ${shiftLabel}`
             : 'No net mind change'}
         </Text>
-        <Text className="text-sm text-muted">{compactNumber(votes)} votes</Text>
-        <Text className="text-sm text-muted">{compactNumber(counts.argumentCount)} arguments</Text>
+        <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
+          <Text className="text-sm text-muted">{votes > 0 ? countLabel(votes, 'vote', 'votes') : 'No votes yet'}</Text>
+          <Text className="text-sm text-muted">{countLabel(counts.argumentCount, 'argument', 'arguments')}</Text>
+        </View>
       </View>
     </Pressable>
   );
