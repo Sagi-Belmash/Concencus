@@ -26,8 +26,8 @@ let me: Me | null = null;
 const overlayPost = (a: Argument): Argument => posts.get(a.id) ?? a;
 
 function toSummary(d: DebateDetail): DebateSummary {
-  const { id, title, sideALabel, sideBLabel, category, author, status, counts, mindsChanged, endsAt, createdAt } = d;
-  return { id, title, sideALabel, sideBLabel, category, author, status, counts, mindsChanged, endsAt, createdAt };
+  const { id, title, sideALabel, sideBLabel, category, tags, author, status, counts, mindsChanged, endsAt, createdAt } = d;
+  return { id, title, sideALabel, sideBLabel, category, tags, author, status, counts, mindsChanged, endsAt, createdAt };
 }
 
 export const mockDb = {

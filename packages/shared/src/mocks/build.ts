@@ -74,6 +74,7 @@ export function toSummary(d: ContentDebate): DebateSummary {
     sideALabel: d.sideALabel,
     sideBLabel: d.sideBLabel,
     category: CATEGORIES.find((c) => c.id === d.categoryId) ?? null,
+    tags: [...d.tags],
     author: userRef(d.author),
     status: isClosed(d) ? 'closed' : 'open',
     counts,

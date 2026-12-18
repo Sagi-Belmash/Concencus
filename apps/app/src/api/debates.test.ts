@@ -9,6 +9,7 @@ const body = (n: number) => ({
   sideBLabel: 'No',
   categoryId: 1,
   endsIn: '3d' as const,
+  tags: [] as string[],
 });
 
 describe('mock debates API', () => {
