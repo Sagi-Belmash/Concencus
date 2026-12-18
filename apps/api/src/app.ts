@@ -14,6 +14,7 @@ import { argumentRoutes } from './routes/arguments';
 import { categoryRoutes } from './routes/categories';
 import { debateRoutes } from './routes/debates';
 import { healthRoutes } from './routes/health';
+import { tagRoutes } from './routes/tags';
 import { accountRoutes } from './routes/account';
 import { userRoutes } from './routes/users';
 import { adminRoutes } from './routes/admin';
@@ -69,6 +70,7 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
       await v1.register(voteRoutes);
       await v1.register(accountRoutes);
       await v1.register(categoryRoutes);
+      await v1.register(tagRoutes);
       await v1.register(debateRoutes);
       await v1.register(argumentRoutes);
       await v1.register(userRoutes);

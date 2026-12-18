@@ -11,6 +11,7 @@ import {
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { loadDebateRow, toDetail } from './debateDetail';
 import { debateEnded } from './debateView';
+import { setDebateTags } from './tags';
 
 const ms = (n: number) => sql.raw(`interval '${n} milliseconds'`);
 const EDIT_WINDOW = ms(EDIT_WINDOW_MS);
@@ -52,6 +53,7 @@ export async function createDebate(db: Db, userId: string, body: CreateDebateBod
       })
       .returning({ id: debates.id });
     if (!row) throw new Error('debate: insert returned no row');
+    await setDebateTags(tx, row.id, body.tags);
     return toDetail(tx, await loadDebateRow(tx, row.id), userId);
   });
 }
@@ -59,7 +61,7 @@ export async function createDebate(db: Db, userId: string, body: CreateDebateBod
 const sameLabel = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
- * PATCH /debates/:id. §2.9: author only, within 10 min of creation. Side labels only while
+ * PATCH /debates/:id. §2.9: author only, within 10 min of creation (title, description, tags). Side labels only while
  * the debate has no votes. The row is locked first, so a vote can't land between check and write.
  */
 export async function patchDebate(
@@ -115,6 +117,8 @@ export async function patchDebate(
       )
       .returning({ id: debates.id });
     if (!updated) throw new AppError('EDIT_WINDOW_PASSED', 'Debates can only be edited for 10 minutes.');
+    // Tags replace the whole set, and stay editable after the first vote (only labels lock).
+    if (body.tags !== undefined) await setDebateTags(tx, debateId, body.tags);
     return toDetail(tx, await loadDebateRow(tx, debateId), userId);
   });
 }
