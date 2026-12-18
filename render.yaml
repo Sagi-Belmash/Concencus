@@ -6,8 +6,9 @@ services:
     plan: free
     region: frankfurt
     # Free plan has no preDeployCommand, so migrations run during the build.
-    buildCommand: npm i -g pnpm@10.34.10 && pnpm i --frozen-lockfile && pnpm db:migrate
-    startCommand: pnpm --filter @consensus/api start
+    # Render's global node_modules is read-only (pnpm is preinstalled there), so pin pnpm via npx.
+    buildCommand: npx -y pnpm@10.34.10 i --frozen-lockfile --prod=false && npx -y pnpm@10.34.10 db:migrate
+    startCommand: cd apps/api && npm start
     healthCheckPath: /v1/health
     envVars:
       - key: NODE_ENV
