@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   argumentsTable,
+  blocks,
   createDb,
   debates,
   type Db,
@@ -135,4 +136,9 @@ export async function makeReply(
     .set({ argumentCount: sql`${debates.argumentCount} + 1` })
     .where(eq(debates.id, input.debateId));
   return r!.id;
+}
+
+/** `blockerId` blocks `blockedId`. */
+export async function makeBlock(db: Db, blockerId: string, blockedId: string) {
+  await db.insert(blocks).values({ blockerId, blockedId });
 }
