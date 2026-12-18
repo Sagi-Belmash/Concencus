@@ -4,6 +4,7 @@ import { USERNAME_PATTERN } from '@consensus/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type App } from '../src/app';
+import { requireUser } from '../src/plugins/auth';
 import { env } from '../src/env';
 import type { ClerkProfile } from '../src/plugins/clerk';
 import { STUB_USER_HEADER } from '../src/services/currentUser';
@@ -37,6 +38,8 @@ beforeAll(async () => {
   );
   // Echo route: shows what the plugin put on the request.
   app.get('/v1/test-whoami', (req) => ({ user: req.user }));
+  // Protected echo route: like any route that needs an account.
+  app.get('/v1/test-me', (req) => ({ user: requireUser(req) }));
 }, CONTAINER_START_TIMEOUT_MS);
 afterAll(async () => {
   delete process.env.AUTH_STUB;
@@ -47,6 +50,7 @@ afterAll(async () => {
 const sub = () => `user_${randomUUID().replace(/-/g, '')}`;
 const bearer = (s: string) => ({ authorization: `Bearer ok:${s}` });
 const whoami = (headers: Record<string, string> = {}) => app.inject({ method: 'GET', url: '/v1/test-whoami', headers });
+const me = (headers: Record<string, string> = {}) => app.inject({ method: 'GET', url: '/v1/test-me', headers });
 const rowsFor = (authId: string) => db.select().from(users).where(eq(users.authId, authId));
 
 describe('auth plugin', () => {
@@ -55,12 +59,28 @@ describe('auth plugin', () => {
     expect((await app.inject({ method: 'GET', url: '/v1/health' })).statusCode).toBe(200);
   });
 
-  it('bad or malformed token → 401 UNAUTHENTICATED', async () => {
-    const bad = await whoami({ authorization: 'Bearer forged' });
-    expect(bad.statusCode).toBe(401);
-    expect(bad.json()).toMatchObject({ code: 'UNAUTHENTICATED' });
-    const malformed = await whoami({ authorization: 'Basic abc' });
-    expect(malformed.statusCode).toBe(401);
+  it('bad, expired or malformed token → anonymous on public routes, 401 on routes that need a user', async () => {
+    for (const authorization of ['Bearer forged', 'Basic abc', 'garbage']) {
+      const pub = await whoami({ authorization });
+      expect(pub.statusCode).toBe(200);
+      expect(pub.json()).toEqual({ user: null });
+      const priv = await me({ authorization });
+      expect(priv.statusCode).toBe(401);
+      expect(priv.json()).toMatchObject({ code: 'UNAUTHENTICATED' });
+    }
+    expect((await me()).statusCode).toBe(401);
+  });
+
+  it('expired token still lets anonymous writes reach the route → 401, not a vote', async () => {
+    const d = await makeDebate(db, await makeUser(db));
+    const res = await app.inject({
+      method: 'POST',
+      url: `/v1/debates/${d}/stance`,
+      headers: { authorization: 'Bearer expired', 'idempotency-key': randomUUID() },
+      payload: { side: 'A' },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toMatchObject({ code: 'UNAUTHENTICATED' });
   });
 
   it('first request inserts the user with Clerk profile data; later requests reuse it', async () => {
@@ -112,18 +132,22 @@ describe('auth plugin', () => {
     expect(await rowsFor(s)).toHaveLength(1);
   });
 
-  it('suspended → 403 FORBIDDEN; deleted → 401 UNAUTHENTICATED', async () => {
+  it('suspended → 403 FORBIDDEN; deleted → 401 on user routes; both read public routes anonymously', async () => {
     const s = sub();
     await whoami(bearer(s));
     await db.update(users).set({ status: 'suspended' }).where(eq(users.authId, s));
-    const suspended = await whoami(bearer(s));
+    const suspended = await me(bearer(s));
     expect(suspended.statusCode).toBe(403);
     expect(suspended.json()).toMatchObject({ code: 'FORBIDDEN' });
+    expect((await whoami(bearer(s))).json()).toEqual({ user: null });
 
     await db.update(users).set({ status: 'active', deletedAt: new Date() }).where(eq(users.authId, s));
-    const deleted = await whoami(bearer(s));
+    const deleted = await me(bearer(s));
     expect(deleted.statusCode).toBe(401);
-    expect(deleted.json()).toMatchObject({ code: 'UNAUTHENTICATED' });
+    expect(deleted.json()).toMatchObject({ code: 'UNAUTHENTICATED', message: 'This account was deleted' });
+    const pub = await whoami(bearer(s));
+    expect(pub.statusCode).toBe(200);
+    expect(pub.json()).toEqual({ user: null });
   });
 
   it('end to end: bearer token can vote via A2 stance route', async () => {
@@ -145,9 +169,10 @@ describe('AUTH_STUB x-user-id', () => {
     process.env.AUTH_STUB = '1';
     try {
       expect((await whoami({ [STUB_USER_HEADER]: u })).json().user).toMatchObject({ id: u, status: 'active' });
-      expect((await whoami({ [STUB_USER_HEADER]: randomUUID() })).statusCode).toBe(401);
+      expect((await me({ [STUB_USER_HEADER]: randomUUID() })).statusCode).toBe(401);
+      expect((await whoami({ [STUB_USER_HEADER]: randomUUID() })).json()).toEqual({ user: null });
       await db.update(users).set({ status: 'suspended' }).where(eq(users.id, u));
-      expect((await whoami({ [STUB_USER_HEADER]: u })).statusCode).toBe(403);
+      expect((await me({ [STUB_USER_HEADER]: u })).statusCode).toBe(403);
     } finally {
       delete process.env.AUTH_STUB;
     }
@@ -168,13 +193,21 @@ describe('AUTH_STUB x-user-id', () => {
 });
 
 describe('no Clerk keys configured', () => {
-  it('rejects every bearer token with 401 but serves anonymous requests', async () => {
+  it('treats every bearer token as anonymous: public routes work, user routes 401', async () => {
     const bare = await buildApp(
       { ...env, NODE_ENV: 'test', DATABASE_URL: t.url, CLERK_SECRET_KEY: undefined, CLERK_JWT_KEY: undefined },
     );
     try {
       const authed = await bare.inject({ method: 'GET', url: '/v1/health', headers: bearer(sub()) });
-      expect(authed.statusCode).toBe(401);
+      expect(authed.statusCode).toBe(200);
+      const d = await makeDebate(db, await makeUser(db));
+      const write = await bare.inject({
+        method: 'POST',
+        url: `/v1/debates/${d}/stance`,
+        headers: { ...bearer(sub()), 'idempotency-key': randomUUID() },
+        payload: { side: 'A' },
+      });
+      expect(write.statusCode).toBe(401);
       expect((await bare.inject({ method: 'GET', url: '/v1/health' })).statusCode).toBe(200);
     } finally {
       await bare.close();
