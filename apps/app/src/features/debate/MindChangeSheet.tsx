@@ -6,12 +6,14 @@ import { newIdempotencyKey } from '../../api/client';
 import { errorText } from '../../api/errors';
 import { useMindChange } from '../../hooks/useMindChange';
 import { ActionButton } from './ActionButton';
+import { useMindChangeToast } from './mindChangeToastStore';
 import { SheetModal } from './SheetModal';
 
 type Props = { debate: DebateDetail; post: Argument; onClose: () => void };
 
 export function MindChangeSheet({ debate, post, onClose }: Props) {
   const mindChange = useMindChange(debate.id);
+  const showToast = useMindChangeToast((s) => s.show);
   const [note, setNote] = useState('');
   const keyRef = useRef(newIdempotencyKey());
   const to = post.authorSide;
@@ -23,7 +25,15 @@ export function MindChangeSheet({ debate, post, onClose }: Props) {
   const onCooldown = cooldownMs > 0;
 
   const confirm = () =>
-    mindChange.mutate({ post, note, idempotencyKey: keyRef.current }, { onSuccess: onClose });
+    mindChange.mutate(
+      { post, note, idempotencyKey: keyRef.current },
+      {
+        onSuccess: () => {
+          showToast(to, `You switched to ${label}. ${post.author.displayName} gets the credit.`);
+          onClose();
+        },
+      },
+    );
 
   return (
     <SheetModal visible onClose={onClose}>
@@ -48,6 +58,7 @@ export function MindChangeSheet({ debate, post, onClose }: Props) {
         className="min-h-20 rounded-xl border border-border bg-surface p-3 text-fg"
         style={{ writingDirection: 'auto', textAlignVertical: 'top' }}
       />
+      <Text className="-mt-2 text-xs text-muted">Private: only you can see your note.</Text>
       {onCooldown && (
         <Text className="text-sm text-danger">
           You can change your mind once a day per debate. Try again in {Math.ceil(cooldownMs / 3_600_000)}h.

@@ -2,12 +2,13 @@ import type { Argument, DebateDetail } from '@consensus/shared';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
-import { useRequireAuth } from '../../auth';
+import { useAuthState, useRequireAuth } from '../../auth';
 import { LinkifiedText } from '../../components/LinkifiedText';
 import { SideBadge } from '../../components/SideBadge';
 import { useHelpful } from '../../hooks/useHelpful';
 import { timeAgo } from '../../lib/format';
 import { PostMenu } from '../moderation/PostMenu';
+import { CreditButton } from './CreditButton';
 import { MindChangeSheet } from './MindChangeSheet';
 
 type Props = {
@@ -16,13 +17,19 @@ type Props = {
   /** Overrides the default report/block menu. */
   menu?: ReactNode;
   showReplyLink?: boolean;
+  /** Columns are already labelled and striped by side, so they hide the badge. */
+  showSideBadge?: boolean;
+  /** Renders an inline "Reply" button (thread screen). */
+  onReply?: () => void;
 };
 
 /** One argument or reply. Used by the debate page and the reply thread. */
-export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props) {
+export function ArgumentCard({ post, debate, menu, showReplyLink = true, showSideBadge = true, onReply }: Props) {
   const helpful = useHelpful(debate.id);
   const requireAuth = useRequireAuth();
+  const { signedIn } = useAuthState();
   const [crediting, setCrediting] = useState(false);
+  const [voteFirstHint, setVoteFirstHint] = useState(false);
   const isOpen = debate.status === 'open';
   const sideLabel = post.authorSide === 'A' ? debate.sideALabel : debate.sideBLabel;
   const canCredit =
@@ -33,6 +40,11 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
     !post.viewer.credited;
   const marked = post.viewer.markedHelpful;
   const canMarkHelpful = isOpen && debate.myStance !== null && !post.viewer.isMine;
+  const needsVoteToMark = isOpen && debate.myStance === null && !post.viewer.isMine;
+  const onStrongPoint = () => {
+    if (needsVoteToMark && signedIn) return setVoteFirstHint(true);
+    requireAuth(() => helpful.mutate({ argumentId: post.id, on: !marked }));
+  };
   const openAuthor = () => {
     if (post.author.username) router.push(`/u/${post.author.username}`);
   };
@@ -42,7 +54,7 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
       <View className={`w-1 ${post.authorSide === 'A' ? 'bg-sideA' : 'bg-sideB'}`} />
       <View className="flex-1 gap-2 p-3">
         <View className="flex-row items-center gap-2">
-          <SideBadge side={post.authorSide} label={sideLabel} />
+          {showSideBadge && <SideBadge side={post.authorSide} label={sideLabel} />}
           <Pressable onPress={openAuthor} disabled={!post.author.username} className="flex-shrink">
             <Text className="text-sm font-semibold text-fg" numberOfLines={1} style={{ writingDirection: 'auto' }}>
               {post.author.displayName}
@@ -72,8 +84,8 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: marked, disabled: !canMarkHelpful }}
-            disabled={!canMarkHelpful}
-            onPress={() => requireAuth(() => helpful.mutate({ argumentId: post.id, on: !marked }))}
+            disabled={!canMarkHelpful && !needsVoteToMark}
+            onPress={onStrongPoint}
           >
             <Text className={`text-sm font-semibold ${marked ? 'text-primary' : 'text-muted'}`}>
               {marked ? '★' : '☆'} Strong point · {post.helpfulCount}
@@ -84,6 +96,11 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
               Changed {post.persuadedCount} {post.persuadedCount === 1 ? 'mind' : 'minds'}
             </Text>
           )}
+          {onReply && (
+            <Pressable accessibilityRole="button" onPress={onReply}>
+              <Text className="text-sm font-semibold text-primary">Reply</Text>
+            </Pressable>
+          )}
           {showReplyLink && (
             <Pressable accessibilityRole="link" onPress={() => router.push(`/d/${debate.id}/t/${post.id}`)}>
               <Text className="text-sm text-primary">
@@ -93,16 +110,13 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
           )}
           {post.viewer.credited && <Text className="text-sm text-success">You credited this</Text>}
         </View>
+        {voteFirstHint && <Text className="text-sm text-muted">Vote first to mark strong points.</Text>}
         {canCredit && (
-          <Pressable
-            accessibilityRole="button"
+          <CreditButton
+            side={post.authorSide}
+            nextMindChangeAt={debate.nextMindChangeAt}
             onPress={() => requireAuth(() => setCrediting(true))}
-            className={`items-center rounded-xl border-2 py-2 ${post.authorSide === 'A' ? 'border-sideA' : 'border-sideB'}`}
-          >
-            <Text className={`font-bold ${post.authorSide === 'A' ? 'text-sideA' : 'text-sideB'}`}>
-              This changed my mind
-            </Text>
-          </Pressable>
+          />
         )}
       </View>
       {crediting && <MindChangeSheet debate={debate} post={post} onClose={() => setCrediting(false)} />}
