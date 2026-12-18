@@ -109,4 +109,8 @@ export const mockDb = {
   putMe(next: Me): void {
     me = next;
   },
+
+  isBlocked(userId: string | null): boolean {
+    return userId !== null && this.getMe().blockedUsers.some((b) => b.id === userId);
+  },
 };

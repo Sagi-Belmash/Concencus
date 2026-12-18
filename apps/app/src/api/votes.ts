@@ -39,6 +39,7 @@ function mockMindChange(debateId: string, creditedArgumentId: string): MindChang
   const from = d.myStance;
   if (!from) return fail('NO_STANCE');
   if (post.viewer.isMine) fail('CANNOT_CREDIT_OWN');
+  if (mockDb.isBlocked(post.author.id)) fail('BLOCKED');
   if (post.viewer.credited) fail('ALREADY_CREDITED');
   const to = otherSide(from);
   if (post.authorSide !== to) fail('WRONG_SIDE_CREDIT');
