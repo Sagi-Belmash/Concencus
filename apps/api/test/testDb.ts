@@ -93,3 +93,31 @@ export async function ageMindChanges(db: Db, userId: string, hours: number) {
     sql`update mind_changes set created_at = created_at - make_interval(hours => ${hours}) where user_id = ${userId}`,
   );
 }
+
+/** A depth-1 reply under `parentId`; keeps reply_count + argument_count in step. */
+export async function makeReply(
+  db: Db,
+  input: { debateId: string; parentId: string; authorId: string; side: Side },
+): Promise<string> {
+  const [r] = await db
+    .insert(argumentsTable)
+    .values({
+      debateId: input.debateId,
+      authorId: input.authorId,
+      authorSide: input.side,
+      parentId: input.parentId,
+      rootId: input.parentId,
+      depth: 1,
+      body: 'A reply',
+    })
+    .returning({ id: argumentsTable.id });
+  await db
+    .update(argumentsTable)
+    .set({ replyCount: sql`${argumentsTable.replyCount} + 1` })
+    .where(eq(argumentsTable.id, input.parentId));
+  await db
+    .update(debates)
+    .set({ argumentCount: sql`${debates.argumentCount} + 1` })
+    .where(eq(debates.id, input.debateId));
+  return r!.id;
+}

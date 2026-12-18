@@ -11,11 +11,13 @@ let db: Db;
 let app: App;
 
 beforeAll(async () => {
+  process.env.AUTH_STUB = '1';
   t = await startTestDb();
   db = t.db;
   app = await buildApp({ ...env, NODE_ENV: 'test', DATABASE_URL: t.url });
 }, 180_000);
 afterAll(async () => {
+  delete process.env.AUTH_STUB;
   await app?.close();
   await t?.stop();
 });
@@ -89,5 +91,46 @@ describe('vote routes', () => {
     expect(put.json()).toEqual({ argumentId: arg, helpfulCount: 1, markedHelpful: true });
     const del = await app.inject({ method: 'DELETE', url, headers: headers(u, false) });
     expect(del.json()).toEqual({ argumentId: arg, helpfulCount: 0, markedHelpful: false });
+  });
+
+  it('mind-change body is strict: client-sent counts are rejected', async () => {
+    const d = await makeDebate(db, await makeUser(db));
+    const me = await makeVoter(db, d, 'A');
+    const res = await app.inject({
+      method: 'POST',
+      url: `/v1/debates/${d}/mind-change`,
+      headers: headers(me),
+      payload: { creditedArgumentId: randomUUID(), votesB: 999 },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('auth stub (x-user-id)', () => {
+  async function voteAs(userId: string) {
+    const d = await makeDebate(db, await makeUser(db));
+    return app.inject({ method: 'POST', url: `/v1/debates/${d}/stance`, headers: headers(userId), payload: { side: 'A' } });
+  }
+
+  it('is ignored unless AUTH_STUB=1', async () => {
+    const u = await makeUser(db);
+    delete process.env.AUTH_STUB;
+    try {
+      expect((await voteAs(u)).json()).toMatchObject({ code: 'UNAUTHENTICATED' });
+    } finally {
+      process.env.AUTH_STUB = '1';
+    }
+  });
+
+  it('is ignored in production even with AUTH_STUB=1', async () => {
+    const u = await makeUser(db);
+    const prev = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect((await voteAs(u)).json()).toMatchObject({ code: 'UNAUTHENTICATED' });
+    } finally {
+      process.env.NODE_ENV = prev;
+    }
   });
 });

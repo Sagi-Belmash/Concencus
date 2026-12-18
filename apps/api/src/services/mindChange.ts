@@ -5,8 +5,8 @@ import {
   otherSide,
   type MindChangeResponse,
 } from '@consensus/shared';
-import { and, eq, sql } from 'drizzle-orm';
-import { assertDebateWritable, countsColumns } from './debateGuard';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { assertDebateWritable, countsColumns, debateChangedMidWrite, isOpenDebate } from './debateGuard';
 import { publish } from './events';
 
 const COOLDOWN = sql.raw(`interval '${MIND_CHANGE_COOLDOWN_MS} milliseconds'`);
@@ -99,7 +99,8 @@ export async function changeMind(
               votesA: sql`${debates.votesA} - 1`,
               changesToB: sql`${debates.changesToB} + 1`,
             };
-      const [counts] = await tx.update(debates).set(move).where(eq(debates.id, debateId)).returning(countsColumns);
+      const [counts] = await tx.update(debates).set(move).where(isOpenDebate(debateId)).returning(countsColumns);
+      if (!counts) return debateChangedMidWrite(tx, debateId);
 
       const [change] = await tx
         .insert(mindChanges)
@@ -115,6 +116,14 @@ export async function changeMind(
         .where(eq(argumentsTable.id, creditedArgumentId))
         .returning({ persuadedCount: argumentsTable.persuadedCount });
 
+      // Lock both user rows in id order first. Without this, X crediting Y in one debate while
+      // Y credits X in another takes the rows in opposite order and deadlocks.
+      await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(inArray(users.id, [post.authorId, userId]))
+        .orderBy(asc(users.id))
+        .for('no key update');
       await tx
         .update(users)
         .set({ persuadedCount: sql`${users.persuadedCount} + 1` })
@@ -124,7 +133,7 @@ export async function changeMind(
         .set({ mindsChanged: sql`${users.mindsChanged} + 1` })
         .where(eq(users.id, userId));
 
-      if (!counts || !change || !credited) throw new Error('mind change: expected rows were not written');
+      if (!change || !credited) throw new Error('mind change: expected rows were not written');
       return { from, to, counts, change, creditedPersuadedCount: credited.persuadedCount };
     });
   } catch (err) {

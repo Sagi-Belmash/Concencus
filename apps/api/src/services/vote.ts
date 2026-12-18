@@ -1,7 +1,7 @@
 import { debates, stances, type Db } from '@consensus/db';
 import { AppError, type Side, type StanceResponse } from '@consensus/shared';
-import { eq, sql } from 'drizzle-orm';
-import { assertDebateWritable, countsColumns } from './debateGuard';
+import { sql } from 'drizzle-orm';
+import { assertDebateWritable, countsColumns, debateChangedMidWrite, isOpenDebate } from './debateGuard';
 import { publish } from './events';
 
 /**
@@ -27,8 +27,8 @@ export async function castStance(
     }
 
     const bump = side === 'A' ? { votesA: sql`${debates.votesA} + 1` } : { votesB: sql`${debates.votesB} + 1` };
-    const [row] = await tx.update(debates).set(bump).where(eq(debates.id, debateId)).returning(countsColumns);
-    if (!row) throw new AppError('NOT_FOUND', 'Debate not found');
+    const [row] = await tx.update(debates).set(bump).where(isOpenDebate(debateId)).returning(countsColumns);
+    if (!row) return debateChangedMidWrite(tx, debateId);
     return row;
   });
 

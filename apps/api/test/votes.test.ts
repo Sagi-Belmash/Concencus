@@ -1,12 +1,27 @@
 import { reconcileCounters, debates, stances, users, argumentsTable, mindChanges, type Db } from '@consensus/db';
-import { isAppError, MIND_CHANGE_COOLDOWN_MS, type ErrorCode, type ServerEvent } from '@consensus/shared';
+import {
+  isAppError,
+  MIND_CHANGE_COOLDOWN_MS,
+  timestampSchema,
+  type ErrorCode,
+  type ServerEvent,
+} from '@consensus/shared';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setPublisher } from '../src/services/events';
 import { changeMind } from '../src/services/mindChange';
 import { setHelpful } from '../src/services/reactions';
 import { castStance } from '../src/services/vote';
-import { ageMindChanges, makeArgument, makeDebate, makeUser, makeVoter, startTestDb, type TestDb } from './testDb';
+import {
+  ageMindChanges,
+  makeArgument,
+  makeDebate,
+  makeReply,
+  makeUser,
+  makeVoter,
+  startTestDb,
+  type TestDb,
+} from './testDb';
 
 let t: TestDb;
 let db: Db;
@@ -165,12 +180,35 @@ describe('mind change (§2.3–2.4)', () => {
 
     const err = await changeMind(db, { userId: me, debateId: d, creditedArgumentId: argA }).catch((e: unknown) => e);
     expect(isAppError(err) && err.code).toBe('COOLDOWN_ACTIVE');
-    const retryAt = isAppError(err) ? String(err.details?.retryAt) : '';
+    const retryAt = timestampSchema.parse(isAppError(err) ? err.details?.retryAt : undefined);
     expect(Date.parse(retryAt)).toBeGreaterThan(Date.now() + MIND_CHANGE_COOLDOWN_MS - 60_000);
 
     await ageMindChanges(db, me, 25);
     const back = await changeMind(db, { userId: me, debateId: d, creditedArgumentId: argA });
     expect(back).toMatchObject({ fromSide: 'B', myStance: 'A' });
+    await expectNoDrift();
+  });
+
+  it('the cooldown is per debate: a change in one debate does not block another', async () => {
+    const first = await setup();
+    await changeMind(db, { userId: first.me, debateId: first.d, creditedArgumentId: first.argB });
+    const d2 = await makeDebate(db, await makeUser(db));
+    const author2 = await makeVoter(db, d2, 'B');
+    const arg2 = await makeArgument(db, { debateId: d2, authorId: author2, side: 'B' });
+    await castStance(db, { userId: first.me, debateId: d2, side: 'A' });
+    const res = await changeMind(db, { userId: first.me, debateId: d2, creditedArgumentId: arg2 });
+    expect(res.myStance).toBe('B');
+    await expectNoDrift();
+  });
+
+  it('a reply (depth > 0) from the other side can be credited', async () => {
+    const { d, argB, me } = await setup();
+    const replier = await makeVoter(db, d, 'B');
+    const reply = await makeReply(db, { debateId: d, parentId: argB, authorId: replier, side: 'B' });
+    const res = await changeMind(db, { userId: me, debateId: d, creditedArgumentId: reply });
+    expect(res).toMatchObject({ myStance: 'B', creditedArgumentId: reply, creditedPersuadedCount: 1 });
+    const [parent] = await db.select().from(argumentsTable).where(eq(argumentsTable.id, argB));
+    expect(parent!.persuadedCount).toBe(0); // credit goes to the reply, not its parent
     await expectNoDrift();
   });
 
@@ -226,12 +264,14 @@ describe('helpful reactions', () => {
     await expectNoDrift();
   });
 
-  it('hidden post → NOT_FOUND; closed debate → DEBATE_CLOSED', async () => {
+  it('hidden post → NOT_FOUND; locked → DEBATE_LOCKED; closed → DEBATE_CLOSED', async () => {
     const author = await makeUser(db);
     const d = await makeDebate(db, author);
     const hidden = await makeArgument(db, { debateId: d, authorId: author, side: 'A', status: 'hidden' });
     await expectCode(setHelpful(db, { userId: author, argumentId: hidden, on: true }), 'NOT_FOUND');
     const arg = await makeArgument(db, { debateId: d, authorId: author, side: 'A' });
+    await db.update(debates).set({ status: 'locked' }).where(eq(debates.id, d));
+    await expectCode(setHelpful(db, { userId: author, argumentId: arg, on: true }), 'DEBATE_LOCKED');
     await db.update(debates).set({ status: 'closed' }).where(eq(debates.id, d));
     await expectCode(setHelpful(db, { userId: author, argumentId: arg, on: true }), 'DEBATE_CLOSED');
   });

@@ -9,7 +9,8 @@ async function loadVisiblePost(tx: Tx, argumentId: string) {
     .from(argumentsTable)
     .where(and(eq(argumentsTable.id, argumentId), eq(argumentsTable.status, 'visible')));
   if (!post) throw new AppError('NOT_FOUND', 'Argument not found');
-  await assertDebateWritable(tx, post.debateId);
+  // Share lock: a close/lock waits for this reaction to commit (no update of the debate row here).
+  await assertDebateWritable(tx, post.debateId, { lock: 'share' });
 }
 
 /**

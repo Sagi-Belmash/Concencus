@@ -3,7 +3,10 @@ import type { ServerEvent } from '@consensus/shared';
 /** Pushes one event to the debate's channel (`debate:<id>`). */
 export type Publish = (debateId: string, event: ServerEvent) => void | Promise<void>;
 
-/** No-op until C3 wires Redis pub/sub with `setPublisher` at boot. */
+/**
+ * No-op until C3 wires Redis pub/sub with `setPublisher` at boot (owner: C3).
+ * C3: throttle `counts.updated` to 1/s per debate in your publisher (contract in ws.ts).
+ */
 let publisher: Publish = () => {};
 
 export function setPublisher(next: Publish) {

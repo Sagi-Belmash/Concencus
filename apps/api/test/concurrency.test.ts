@@ -1,6 +1,7 @@
 import { argumentsTable, debates, reconcileCounters, users, type Db } from '@consensus/db';
-import { isAppError } from '@consensus/shared';
+import { isAppError, type ErrorCode } from '@consensus/shared';
 import { eq } from 'drizzle-orm';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { changeMind } from '../src/services/mindChange';
 import { castStance } from '../src/services/vote';
@@ -57,6 +58,73 @@ describe('concurrency', () => {
     expect(codes).toHaveLength(9);
     // After the winner flips me to B, the rest hit the cooldown or the side check; either is a correct refusal.
     expect(codes.every((c) => c === 'COOLDOWN_ACTIVE' || c === 'WRONG_SIDE_CREDIT')).toBe(true);
+
+    expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
+  }, 60_000);
+
+  it('cross-debate pairs (X credits Y in D1 while Y credits X in D2) never deadlock', async () => {
+    const pairs = await Promise.all(
+      Array.from({ length: 40 }, async () => {
+        const [x, y] = [await makeUser(db), await makeUser(db)];
+        const [d1, d2] = [await makeDebate(db, x), await makeDebate(db, y)];
+        // D1: Y argues for B, X sits on A. D2: X argues for B, Y sits on A.
+        await castStance(db, { userId: y, debateId: d1, side: 'B' });
+        const yArg = await makeArgument(db, { debateId: d1, authorId: y, side: 'B' });
+        await castStance(db, { userId: x, debateId: d1, side: 'A' });
+        await castStance(db, { userId: x, debateId: d2, side: 'B' });
+        const xArg = await makeArgument(db, { debateId: d2, authorId: x, side: 'B' });
+        await castStance(db, { userId: y, debateId: d2, side: 'A' });
+        return { x, y, d1, d2, xArg, yArg };
+      }),
+    );
+
+    const results = await Promise.allSettled(
+      pairs.flatMap((p) => [
+        changeMind(db, { userId: p.x, debateId: p.d1, creditedArgumentId: p.yArg }),
+        changeMind(db, { userId: p.y, debateId: p.d2, creditedArgumentId: p.xArg }),
+      ]),
+    );
+    expect(results.filter((r) => r.status === 'rejected').map((r) => String(r.reason))).toEqual([]);
+    expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
+  }, 120_000);
+
+  it('a debate closed mid-request rejects the write (vote, mind change)', async () => {
+    async function closeDuring(debateId: string, write: () => Promise<unknown>): Promise<ErrorCode | 'ok'> {
+      let locked!: () => void;
+      let release!: () => void;
+      const isLocked = new Promise<void>((r) => (locked = r));
+      const released = new Promise<void>((r) => (release = r));
+      // The "close job": holds the debate row, then closes it.
+      const closer = db.transaction(async (tx) => {
+        await tx.select({ id: debates.id }).from(debates).where(eq(debates.id, debateId)).for('update');
+        locked();
+        await released;
+        await tx.update(debates).set({ status: 'closed' }).where(eq(debates.id, debateId));
+      });
+      await isLocked;
+      const result = write().then(
+        () => 'ok' as const,
+        (e: unknown) => (isAppError(e) ? e.code : 'INTERNAL'),
+      );
+      await sleep(300); // the write passes the plain status check, then waits on the row
+      release();
+      await closer;
+      return result;
+    }
+
+    const d = await makeDebate(db, await makeUser(db));
+    const voter = await makeUser(db);
+    expect(await closeDuring(d, () => castStance(db, { userId: voter, debateId: d, side: 'A' }))).toBe(
+      'DEBATE_CLOSED',
+    );
+
+    const d2 = await makeDebate(db, await makeUser(db));
+    const author = await makeVoter(db, d2, 'B');
+    const arg = await makeArgument(db, { debateId: d2, authorId: author, side: 'B' });
+    const me = await makeVoter(db, d2, 'A');
+    expect(
+      await closeDuring(d2, () => changeMind(db, { userId: me, debateId: d2, creditedArgumentId: arg })),
+    ).toBe('DEBATE_CLOSED');
 
     expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
   }, 60_000);
