@@ -20,9 +20,9 @@ export function getCategories(): Promise<CategoriesResponse> {
   return api('GET', '/categories');
 }
 
-export function getFeed(sort: FeedSort, category: string | null, cursor?: string): Promise<FeedPage> {
-  if (USE_MOCKS) return respond(() => mockDb.feed(sort, category));
-  return api('GET', '/debates', { query: { sort, category, cursor } });
+export function getFeed(sort: FeedSort, category: string | null, tag: string | null, cursor?: string): Promise<FeedPage> {
+  if (USE_MOCKS) return respond(() => mockDb.feed(sort, category, tag));
+  return api('GET', '/debates', { query: { sort, category, tag, cursor } });
 }
 
 export function getDebate(id: string): Promise<DebateDetail> {
@@ -91,6 +91,7 @@ function mockPatchDebate(id: string, body: PatchDebateBody): DebateDetail | null
     description: body.description === undefined ? d.description : body.description || null,
     sideALabel: body.sideALabel ?? d.sideALabel,
     sideBLabel: body.sideBLabel ?? d.sideBLabel,
+    tags: body.tags ?? d.tags,
     editedAt: new Date().toISOString(),
   };
   mockDb.putDebate(next);
