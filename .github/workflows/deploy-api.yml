@@ -1,0 +1,27 @@
+name: Deploy API
+# Triggers the Render deploy hook after CI passes on main.
+# Needs repo secret RENDER_DEPLOY_HOOK_URL (Render → consensus-api → Settings → Deploy Hook).
+# Note: the hook redeploys code only; changes to render.yaml still need a Blueprint "Manual Sync".
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    steps:
+      - name: Trigger Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "RENDER_DEPLOY_HOOK_URL secret is not set"; exit 1; fi
+          curl -fsS -X POST --retry 3 --max-time 30 "$HOOK" -o /dev/null
+          echo "Render deploy triggered for ${{ github.event.workflow_run.head_sha || github.sha }}"
