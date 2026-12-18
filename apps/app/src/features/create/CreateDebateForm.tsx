@@ -13,7 +13,7 @@ import { useSimilar } from '../../hooks/useSimilar';
 import { DebateCard } from '../feed/DebateCard';
 import { buildPreview } from './buildPreview';
 import { HashtagPicker } from './HashtagPicker';
-import { DailyLimitNote } from './DailyLimitNote';
+import { DailyLimitNote, DailyLimitReached } from './DailyLimitNote';
 import { EndDatePicker } from './EndDatePicker';
 import { SimilarBanner } from './SimilarBanner';
 import { TextField } from './TextField';
@@ -27,7 +27,9 @@ const DEFAULTS: CreateDebateInput = {
   endsIn: 'none',
 };
 
-export function CreateDebateForm() {
+type Props = { onInvalid?: () => void };
+
+export function CreateDebateForm({ onInvalid }: Props) {
   const router = useRouter();
   const me = useQuery({ queryKey: qk.me, queryFn: getMe });
   const categories = useCategories();
@@ -35,14 +37,22 @@ export function CreateDebateForm() {
   const { control, handleSubmit, formState } = useForm<CreateDebateInput, unknown, CreateDebateBody>({
     resolver: zodResolver(createDebateBodySchema),
     defaultValues: DEFAULTS,
+    shouldFocusError: true,
   });
   const values = useWatch({ control });
   const similar = useSimilar(values.title ?? '');
   const limitReached = (me.data?.debatesCreatedToday ?? 0) >= DAILY_DEBATE_LIMIT;
 
-  const onSubmit = handleSubmit((body) => {
-    create.mutate(body, { onSuccess: (d) => router.replace(`/d/${d.id}`) });
-  });
+  const onSubmit = handleSubmit(
+    (body) => {
+      create.mutate(body, { onSuccess: (d) => router.replace(`/d/${d.id}`) });
+    },
+    (errors) => {
+      if (errors.title || errors.description || errors.sideALabel || errors.sideBLabel) onInvalid?.();
+    },
+  );
+
+  if (limitReached) return <DailyLimitReached />;
 
   return (
     <View className="gap-5">
@@ -57,6 +67,7 @@ export function CreateDebateForm() {
             placeholder="Should cities ban cars downtown?"
             value={field.value}
             onChangeText={field.onChange}
+            ref={field.ref}
             onBlur={field.onBlur}
             maxLength={LIMITS.title}
             error={fieldState.error?.message}
@@ -73,6 +84,7 @@ export function CreateDebateForm() {
             label="Context (optional)"
             value={field.value ?? ''}
             onChangeText={field.onChange}
+            ref={field.ref}
             onBlur={field.onBlur}
             maxLength={LIMITS.description}
             multiline
@@ -93,7 +105,8 @@ export function CreateDebateForm() {
                   placeholder={name === 'sideALabel' ? 'Yes, ban them' : 'No, keep them'}
                   value={field.value}
                   onChangeText={field.onChange}
-                  onBlur={field.onBlur}
+                  ref={field.ref}
+            onBlur={field.onBlur}
                   maxLength={LIMITS.sideLabel}
                   error={fieldState.error?.message}
                   hint="Locked after the first vote."
@@ -132,9 +145,9 @@ export function CreateDebateForm() {
 
       <Pressable
         onPress={() => void onSubmit()}
-        disabled={create.isPending || limitReached}
+        disabled={create.isPending}
         accessibilityRole="button"
-        className={`items-center rounded-xl py-3 ${create.isPending || limitReached ? 'bg-border' : 'bg-primary'}`}
+        className={`items-center rounded-xl py-3 ${create.isPending ? 'bg-border' : 'bg-primary'}`}
       >
         {create.isPending ? (
           <ActivityIndicator />
