@@ -2,6 +2,7 @@ import type { DebateDetail } from '@consensus/shared';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { LinkifiedText } from '../../components/LinkifiedText';
+import { PostMenu } from '../moderation/PostMenu';
 import { timeAgo } from '../../lib/format';
 
 type Props = { debate: DebateDetail };
@@ -26,11 +27,14 @@ export function DebateHeader({ debate }: Props) {
         <Pressable onPress={goBack} accessibilityRole="button" className="py-1 pe-3">
           <Text className="font-semibold text-primary">← Back</Text>
         </Pressable>
-        {canEdit && (
-          <Pressable onPress={() => router.push(`/d/${debate.id}/edit`)} accessibilityRole="button" className="py-1 ps-3">
-            <Text className="font-semibold text-primary">Edit</Text>
-          </Pressable>
-        )}
+        <View className="flex-row items-center gap-2">
+          {canEdit && (
+            <Pressable onPress={() => router.push(`/d/${debate.id}/edit`)} accessibilityRole="button" className="py-1 ps-3">
+              <Text className="font-semibold text-primary">Edit</Text>
+            </Pressable>
+          )}
+          <PostMenu targetType="debate" targetId={debate.id} author={debate.author} />
+        </View>
       </View>
       <View className="flex-row flex-wrap items-center gap-2">
         {debate.category && (

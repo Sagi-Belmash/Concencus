@@ -6,12 +6,13 @@ import { LinkifiedText } from '../../components/LinkifiedText';
 import { SideBadge } from '../../components/SideBadge';
 import { useHelpful } from '../../hooks/useHelpful';
 import { timeAgo } from '../../lib/format';
+import { PostMenu } from '../moderation/PostMenu';
 import { MindChangeSheet } from './MindChangeSheet';
 
 type Props = {
   post: Argument;
   debate: DebateDetail;
-  /** Report/block menu slot (B3). */
+  /** Overrides the default report/block menu. */
   menu?: ReactNode;
   showReplyLink?: boolean;
 };
@@ -46,7 +47,9 @@ export function ArgumentCard({ post, debate, menu, showReplyLink = true }: Props
           </Pressable>
           <Text className="text-xs text-muted">{timeAgo(post.createdAt)}</Text>
           <View className="flex-1" />
-          {menu}
+          {menu ?? (
+            <PostMenu targetType={post.depth === 0 ? 'argument' : 'reply'} targetId={post.id} author={post.author} />
+          )}
         </View>
         {post.authorChangedSide && (
           <Text className="self-start rounded-full bg-surface px-2 py-0.5 text-xs italic text-muted">
