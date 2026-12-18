@@ -1,18 +1,13 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
-import { createDb } from './client';
-
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL is not set');
+import { createDb } from './index';
 
 const migrationsFolder = fileURLToPath(new URL('../migrations', import.meta.url));
-if (!existsSync(`${migrationsFolder}/meta/_journal.json`)) {
-  console.log('No migrations yet (run `pnpm db:generate` after editing the schema).');
-  process.exit(0);
-}
 
-const { db, client } = createDb(url, { max: 1 });
-await migrate(db, { migrationsFolder });
-await client.end();
-console.log('Migrations applied.');
+const { db, client } = createDb(process.env.DATABASE_URL, { max: 1 });
+try {
+  await migrate(db, { migrationsFolder });
+  console.log('migrations applied');
+} finally {
+  await client.end();
+}
