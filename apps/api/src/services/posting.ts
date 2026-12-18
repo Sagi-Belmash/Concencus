@@ -5,6 +5,7 @@ import { selectArguments, toArgument } from './argumentView';
 import { assertNotBlocked } from './blocks';
 import { assertDebateWritable, countsColumns, debateChangedMidWrite, isOpenDebate } from './debateGuard';
 import { publish } from './events';
+import { assertOwnImage } from './imageKeys';
 
 type PostInput = { userId: string; body: string; imageKey?: string | undefined };
 
@@ -51,6 +52,7 @@ async function announce(
 /** POST /debates/:id/arguments: a top-level argument (depth 0). */
 export async function createArgument(db: Db, input: PostInput & { debateId: string }): Promise<Argument> {
   const { userId, debateId, body, imageKey } = input;
+  assertOwnImage(userId, imageKey);
   const { id, counts } = await db.transaction(async (tx) => {
     await assertDebateWritable(tx, debateId);
     const side = await currentSide(tx, userId, debateId);
@@ -71,6 +73,7 @@ export async function createArgument(db: Db, input: PostInput & { debateId: stri
  */
 export async function createReply(db: Db, input: PostInput & { parentId: string }): Promise<Argument> {
   const { userId, parentId, body, imageKey } = input;
+  assertOwnImage(userId, imageKey);
   const { id, counts } = await db.transaction(async (tx) => {
     const [parent] = await tx
       .select({ debateId: argumentsTable.debateId, authorId: argumentsTable.authorId })

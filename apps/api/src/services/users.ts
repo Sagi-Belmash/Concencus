@@ -10,6 +10,7 @@ import {
   type UserStats,
 } from '@consensus/shared';
 import { and, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { assertOwnImage } from './imageKeys';
 import { isDeletedUser, publicUrl } from './userRef';
 
 /** Longest vote list a profile returns (newest first). */
@@ -126,6 +127,7 @@ function isUniqueViolation(err: unknown): boolean {
 
 /** PATCH /me. Blank bio = none; avatarKey null removes the avatar. */
 export async function patchMe(db: Db, userId: string, body: PatchMeBody): Promise<Me> {
+  assertOwnImage(userId, body.avatarKey);
   try {
     return await db.transaction(async (tx) => {
       await loadUser(tx, eq(users.id, userId));
