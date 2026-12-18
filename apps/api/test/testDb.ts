@@ -7,11 +7,22 @@ import {
   type Db,
   users,
 } from '@consensus/db';
-import type { Side } from '@consensus/shared';
+import { MIND_CHANGE_COOLDOWN_MS, type Side } from '@consensus/shared';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { eq, sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { castStance } from '../src/services/vote';
+
+/** Starting Docker + Postgres can be slow on a cold machine. */
+export const CONTAINER_START_TIMEOUT_MS = 180_000;
+/** Budget for tests that fire many transactions at once. */
+export const CONCURRENCY_TEST_TIMEOUT_MS = 120_000;
+/** Allowed gap between the DB clock and the test's clock. */
+export const CLOCK_TOLERANCE_MS = 60_000;
+/** More connections than prod (10) so concurrency tests really overlap. */
+const TEST_POOL_SIZE = 20;
+/** How far past the cooldown expireCooldown() moves rows. */
+const COOLDOWN_MARGIN_MS = 60 * 60 * 1000;
 
 const migrationsFolder = fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url));
 
@@ -21,7 +32,7 @@ export type TestDb = { db: Db; url: string; stop: () => Promise<void> };
 export async function startTestDb(): Promise<TestDb> {
   const container: StartedPostgreSqlContainer = await new PostgreSqlContainer('postgres:17').start();
   const url = container.getConnectionUri();
-  const { db, client } = createDb(url, { max: 20 });
+  const { db, client } = createDb(url, { max: TEST_POOL_SIZE });
   await migrate(db, { migrationsFolder });
   return {
     db,
@@ -33,8 +44,11 @@ export async function startTestDb(): Promise<TestDb> {
   };
 }
 
+/** Random suffix; keeps `u_<tag>` inside the username length limit. */
+const USERNAME_TAG_LENGTH = 12;
+
 export async function makeUser(db: Db): Promise<string> {
-  const tag = randomUUID().replace(/-/g, '').slice(0, 12);
+  const tag = randomUUID().replace(/-/g, '').slice(0, USERNAME_TAG_LENGTH);
   const [u] = await db
     .insert(users)
     .values({ authId: `test_${tag}`, username: `u_${tag}` })
@@ -87,10 +101,11 @@ export async function makeVoter(db: Db, debateId: string, side: Side): Promise<s
   return id;
 }
 
-/** Move a user's mind changes in this debate into the past (to test the cooldown). */
-export async function ageMindChanges(db: Db, userId: string, hours: number) {
+/** Push a user's mind changes back past the cooldown, so the next one is allowed. */
+export async function expireCooldown(db: Db, userId: string) {
+  const ms = MIND_CHANGE_COOLDOWN_MS + COOLDOWN_MARGIN_MS;
   await db.execute(
-    sql`update mind_changes set created_at = created_at - make_interval(hours => ${hours}) where user_id = ${userId}`,
+    sql`update mind_changes set created_at = created_at - make_interval(secs => ${ms / 1000}) where user_id = ${userId}`,
   );
 }
 

@@ -13,7 +13,9 @@ import { changeMind } from '../src/services/mindChange';
 import { setHelpful } from '../src/services/reactions';
 import { castStance } from '../src/services/vote';
 import {
-  ageMindChanges,
+  CLOCK_TOLERANCE_MS,
+  CONTAINER_START_TIMEOUT_MS,
+  expireCooldown,
   makeArgument,
   makeDebate,
   makeReply,
@@ -30,7 +32,7 @@ let events: ServerEvent[] = [];
 beforeAll(async () => {
   t = await startTestDb();
   db = t.db;
-}, 180_000);
+}, CONTAINER_START_TIMEOUT_MS);
 afterAll(() => t?.stop());
 beforeEach(() => {
   events = [];
@@ -121,7 +123,7 @@ describe('mind change (§2.3–2.4)', () => {
       counts: { votesA: 0, votesB: 2, changesToA: 0, changesToB: 1, argumentCount: 1 },
     });
     const next = Date.parse(res.nextMindChangeAt) - Date.now();
-    expect(Math.abs(next - MIND_CHANGE_COOLDOWN_MS)).toBeLessThan(60_000);
+    expect(Math.abs(next - MIND_CHANGE_COOLDOWN_MS)).toBeLessThan(CLOCK_TOLERANCE_MS);
 
     const [st] = await db.select().from(stances).where(and(eq(stances.userId, me), eq(stances.debateId, d)));
     expect(st!.side).toBe('B');
@@ -161,7 +163,7 @@ describe('mind change (§2.3–2.4)', () => {
     await changeMind(db, { userId: me, debateId: d, creditedArgumentId: argB });
     // Now on B; my own A post would be the "right" side but is mine.
     const mine = await makeArgument(db, { debateId: d, authorId: me, side: 'A' });
-    await ageMindChanges(db, me, 25);
+    await expireCooldown(db, me);
     await expectCode(changeMind(db, { userId: me, debateId: d, creditedArgumentId: mine }), 'CANNOT_CREDIT_OWN');
   });
 
@@ -181,9 +183,9 @@ describe('mind change (§2.3–2.4)', () => {
     const err = await changeMind(db, { userId: me, debateId: d, creditedArgumentId: argA }).catch((e: unknown) => e);
     expect(isAppError(err) && err.code).toBe('COOLDOWN_ACTIVE');
     const retryAt = timestampSchema.parse(isAppError(err) ? err.details?.retryAt : undefined);
-    expect(Date.parse(retryAt)).toBeGreaterThan(Date.now() + MIND_CHANGE_COOLDOWN_MS - 60_000);
+    expect(Date.parse(retryAt)).toBeGreaterThan(Date.now() + MIND_CHANGE_COOLDOWN_MS - CLOCK_TOLERANCE_MS);
 
-    await ageMindChanges(db, me, 25);
+    await expireCooldown(db, me);
     const back = await changeMind(db, { userId: me, debateId: d, creditedArgumentId: argA });
     expect(back).toMatchObject({ fromSide: 'B', myStance: 'A' });
     await expectNoDrift();
@@ -217,9 +219,9 @@ describe('mind change (§2.3–2.4)', () => {
     await changeMind(db, { userId: me, debateId: d, creditedArgumentId: argB });
     const voterA = await makeVoter(db, d, 'A');
     const argA = await makeArgument(db, { debateId: d, authorId: voterA, side: 'A' });
-    await ageMindChanges(db, me, 25);
+    await expireCooldown(db, me);
     await changeMind(db, { userId: me, debateId: d, creditedArgumentId: argA }); // back to A
-    await ageMindChanges(db, me, 25);
+    await expireCooldown(db, me);
     await expectCode(changeMind(db, { userId: me, debateId: d, creditedArgumentId: argB }), 'ALREADY_CREDITED');
   });
 

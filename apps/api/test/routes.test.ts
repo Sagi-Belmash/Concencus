@@ -4,7 +4,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type App } from '../src/app';
 import { STUB_USER_HEADER } from '../src/services/currentUser';
 import { env } from '../src/env';
-import { makeArgument, makeDebate, makeUser, makeVoter, startTestDb, type TestDb } from './testDb';
+import {
+  CONTAINER_START_TIMEOUT_MS,
+  makeArgument,
+  makeDebate,
+  makeUser,
+  makeVoter,
+  startTestDb,
+  type TestDb,
+} from './testDb';
 
 let t: TestDb;
 let db: Db;
@@ -15,7 +23,7 @@ beforeAll(async () => {
   t = await startTestDb();
   db = t.db;
   app = await buildApp({ ...env, NODE_ENV: 'test', DATABASE_URL: t.url });
-}, 180_000);
+}, CONTAINER_START_TIMEOUT_MS);
 afterAll(async () => {
   delete process.env.AUTH_STUB;
   await app?.close();

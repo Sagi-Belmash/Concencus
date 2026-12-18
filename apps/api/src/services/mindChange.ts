@@ -5,16 +5,32 @@ import {
   otherSide,
   type MindChangeResponse,
 } from '@consensus/shared';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { getTableConfig } from 'drizzle-orm/pg-core';
 import { assertDebateWritable, countsColumns, debateChangedMidWrite, isOpenDebate } from './debateGuard';
 import { publish } from './events';
 
 const COOLDOWN = sql.raw(`interval '${MIND_CHANGE_COOLDOWN_MS} milliseconds'`);
 
+/** Postgres SQLSTATE for unique_violation. */
+const PG_UNIQUE_VIOLATION = '23505';
+
+/** Name of the unique (user_id, credited_argument_id) index, read from the Drizzle schema. */
+const CREDIT_UNIQUE_INDEX = (() => {
+  const name = getTableConfig(mindChanges).indexes.find(
+    (i) => i.config.unique && i.config.columns.some((c) => 'name' in c && c.name === mindChanges.creditedArgumentId.name),
+  )?.config.name;
+  if (!name) throw new Error('mind_changes: unique (user_id, credited_argument_id) index not found in schema');
+  return name;
+})();
+
+/** A timestamptz as an ISO-8601 UTC string, the format of `timestampSchema`. */
+const isoUtc = (ts: SQL) => sql<string>`to_char((${ts}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
 function isCreditUniqueViolation(err: unknown): boolean {
   const e = err as { code?: string; constraint_name?: string; cause?: unknown } | null;
   if (!e) return false;
-  if (e.code === '23505' && e.constraint_name === 'mind_changes_user_credit_uq') return true;
+  if (e.code === PG_UNIQUE_VIOLATION && e.constraint_name === CREDIT_UNIQUE_INDEX) return true;
   return e.cause !== undefined && isCreditUniqueViolation(e.cause);
 }
 
@@ -70,7 +86,7 @@ export async function changeMind(
       // 4. Cooldown: max one mind change per user per debate per 24 h (DB clock).
       const [last] = await tx
         .select({
-          retryAt: sql<string>`to_char((max(${mindChanges.createdAt}) + ${COOLDOWN}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+          retryAt: isoUtc(sql`max(${mindChanges.createdAt}) + ${COOLDOWN}`),
           active: sql<boolean>`coalesce(max(${mindChanges.createdAt}) + ${COOLDOWN} > now(), false)`,
         })
         .from(mindChanges)
@@ -106,8 +122,8 @@ export async function changeMind(
         .insert(mindChanges)
         .values({ userId, debateId, fromSide: from, toSide: to, creditedArgumentId, note: note ?? null })
         .returning({
-          at: sql<string>`to_char(${mindChanges.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
-          nextAt: sql<string>`to_char((${mindChanges.createdAt} + ${COOLDOWN}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+          at: isoUtc(sql`${mindChanges.createdAt}`),
+          nextAt: isoUtc(sql`${mindChanges.createdAt} + ${COOLDOWN}`),
         });
 
       const [credited] = await tx

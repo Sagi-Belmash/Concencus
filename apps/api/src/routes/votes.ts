@@ -15,13 +15,16 @@ import { changeMind } from '../services/mindChange';
 import { setHelpful } from '../services/reactions';
 import { castStance } from '../services/vote';
 
+/** Generous for a UUID or any client-made key; anything longer is rejected. */
+const IDEMPOTENCY_KEY_MAX_LENGTH = 200;
+
 /**
  * Idempotency-Key must be present on vote + mind change. C2's plugin does the 24 h replay;
  * until then we only require the header.
  */
 function requireIdempotencyKey(req: FastifyRequest) {
   const key = req.headers[IDEMPOTENCY_HEADER.toLowerCase()];
-  if (typeof key !== 'string' || key.length === 0 || key.length > 200) {
+  if (typeof key !== 'string' || key.length === 0 || key.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
     throw new AppError('VALIDATION', `${IDEMPOTENCY_HEADER} header is required`);
   }
 }

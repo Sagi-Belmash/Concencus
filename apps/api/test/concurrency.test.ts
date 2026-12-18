@@ -5,7 +5,25 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { changeMind } from '../src/services/mindChange';
 import { castStance } from '../src/services/vote';
-import { makeArgument, makeDebate, makeUser, makeVoter, startTestDb, type TestDb } from './testDb';
+import {
+  CONCURRENCY_TEST_TIMEOUT_MS,
+  CONTAINER_START_TIMEOUT_MS,
+  makeArgument,
+  makeDebate,
+  makeUser,
+  makeVoter,
+  startTestDb,
+  type TestDb,
+} from './testDb';
+
+/** CLAUDE.md §9 (A2) asks for 100 concurrent mind changes. */
+const CONCURRENT_VOTERS = 100;
+/** Simultaneous mind changes fired by one user. */
+const SAME_USER_ATTEMPTS = 10;
+/** X↔Y pairs crediting each other across two debates. */
+const CROSS_PAIRS = 40;
+/** Long enough for the write to pass the status check and block on the row lock. */
+const LOCK_WAIT_MS = 300;
 
 let t: TestDb;
 let db: Db;
@@ -13,15 +31,15 @@ let db: Db;
 beforeAll(async () => {
   t = await startTestDb();
   db = t.db;
-}, 180_000);
+}, CONTAINER_START_TIMEOUT_MS);
 afterAll(() => t?.stop());
 
 describe('concurrency', () => {
-  it('100 concurrent mind changes on one debate leave correct counts', async () => {
+  it(`${CONCURRENT_VOTERS} concurrent mind changes on one debate leave correct counts`, async () => {
     const d = await makeDebate(db, await makeUser(db));
     const authorB = await makeVoter(db, d, 'B');
     const argB = await makeArgument(db, { debateId: d, authorId: authorB, side: 'B' });
-    const voters = await Promise.all(Array.from({ length: 100 }, () => makeVoter(db, d, 'A')));
+    const voters = await Promise.all(Array.from({ length: CONCURRENT_VOTERS }, () => makeVoter(db, d, 'A')));
 
     const results = await Promise.allSettled(
       voters.map((userId) => changeMind(db, { userId, debateId: d, creditedArgumentId: argB })),
@@ -29,19 +47,19 @@ describe('concurrency', () => {
     expect(results.filter((r) => r.status === 'rejected')).toEqual([]);
 
     const [deb] = await db.select().from(debates).where(eq(debates.id, d));
-    expect(deb).toMatchObject({ votesA: 0, votesB: 101, changesToA: 0, changesToB: 100 });
+    expect(deb).toMatchObject({ votesA: 0, votesB: CONCURRENT_VOTERS + 1, changesToA: 0, changesToB: CONCURRENT_VOTERS });
     const [arg] = await db.select().from(argumentsTable).where(eq(argumentsTable.id, argB));
-    expect(arg!.persuadedCount).toBe(100);
+    expect(arg!.persuadedCount).toBe(CONCURRENT_VOTERS);
     const [author] = await db.select().from(users).where(eq(users.id, authorB));
-    expect(author!.persuadedCount).toBe(100);
+    expect(author!.persuadedCount).toBe(CONCURRENT_VOTERS);
 
     expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
-  }, 60_000);
+  }, CONCURRENCY_TEST_TIMEOUT_MS);
 
-  it('one user firing 10 mind changes at once: exactly one wins', async () => {
+  it(`one user firing ${SAME_USER_ATTEMPTS} mind changes at once: exactly one wins`, async () => {
     const d = await makeDebate(db, await makeUser(db));
     const args = await Promise.all(
-      Array.from({ length: 10 }, async () => {
+      Array.from({ length: SAME_USER_ATTEMPTS }, async () => {
         const author = await makeVoter(db, d, 'B');
         return makeArgument(db, { debateId: d, authorId: author, side: 'B' });
       }),
@@ -55,16 +73,16 @@ describe('concurrency', () => {
     const ok = results.filter((r) => r.status === 'fulfilled');
     const codes = results.flatMap((r) => (r.status === 'rejected' && isAppError(r.reason) ? [r.reason.code] : []));
     expect(ok).toHaveLength(1);
-    expect(codes).toHaveLength(9);
+    expect(codes).toHaveLength(SAME_USER_ATTEMPTS - 1);
     // After the winner flips me to B, the rest hit the cooldown or the side check; either is a correct refusal.
     expect(codes.every((c) => c === 'COOLDOWN_ACTIVE' || c === 'WRONG_SIDE_CREDIT')).toBe(true);
 
     expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
-  }, 60_000);
+  }, CONCURRENCY_TEST_TIMEOUT_MS);
 
   it('cross-debate pairs (X credits Y in D1 while Y credits X in D2) never deadlock', async () => {
     const pairs = await Promise.all(
-      Array.from({ length: 40 }, async () => {
+      Array.from({ length: CROSS_PAIRS }, async () => {
         const [x, y] = [await makeUser(db), await makeUser(db)];
         const [d1, d2] = [await makeDebate(db, x), await makeDebate(db, y)];
         // D1: Y argues for B, X sits on A. D2: X argues for B, Y sits on A.
@@ -86,7 +104,7 @@ describe('concurrency', () => {
     );
     expect(results.filter((r) => r.status === 'rejected').map((r) => String(r.reason))).toEqual([]);
     expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
-  }, 120_000);
+  }, CONCURRENCY_TEST_TIMEOUT_MS);
 
   it('a debate closed mid-request rejects the write (vote, mind change)', async () => {
     async function closeDuring(debateId: string, write: () => Promise<unknown>): Promise<ErrorCode | 'ok'> {
@@ -106,7 +124,7 @@ describe('concurrency', () => {
         () => 'ok' as const,
         (e: unknown) => (isAppError(e) ? e.code : 'INTERNAL'),
       );
-      await sleep(300); // the write passes the plain status check, then waits on the row
+      await sleep(LOCK_WAIT_MS);
       release();
       await closer;
       return result;
@@ -127,5 +145,5 @@ describe('concurrency', () => {
     ).toBe('DEBATE_CLOSED');
 
     expect(await reconcileCounters(db)).toEqual({ debates: [], arguments: [], users: [] });
-  }, 60_000);
+  }, CONCURRENCY_TEST_TIMEOUT_MS);
 });
