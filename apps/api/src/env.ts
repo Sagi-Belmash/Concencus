@@ -18,4 +18,12 @@ const schema = z.object({
 });
 
 export type Env = z.infer<typeof schema>;
+
+// Local defaults are for dev/test only; production must set real URLs.
+if (process.env.NODE_ENV === 'production') {
+  for (const key of ['DATABASE_URL', 'REDIS_URL'] as const) {
+    if (!process.env[key]) throw new Error(`${key} must be set in production`);
+  }
+}
+
 export const env: Env = schema.parse(process.env);

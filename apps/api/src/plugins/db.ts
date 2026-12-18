@@ -10,9 +10,9 @@ declare module 'fastify' {
 
 /** Postgres via Drizzle. Connects lazily on first query. */
 export const dbPlugin = fp(async (app: FastifyInstance, opts: { url: string }) => {
-  const { db, sql } = createDb(opts.url);
+  const { db, client } = createDb(opts.url);
   app.decorate('db', db);
   app.addHook('onClose', async () => {
-    await sql.end({ timeout: 5 });
+    await client.end({ timeout: 5 });
   });
 });

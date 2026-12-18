@@ -12,7 +12,7 @@ if (!existsSync(`${migrationsFolder}/meta/_journal.json`)) {
   process.exit(0);
 }
 
-const { db, sql } = createDb(url, { max: 1 });
+const { db, client } = createDb(url, { max: 1 });
 await migrate(db, { migrationsFolder });
-await sql.end();
+await client.end();
 console.log('Migrations applied.');
