@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@consensus/shared';
+import { ERROR_HTTP_STATUS, type ErrorCode } from '@consensus/shared';
 import { ApiError } from '../client';
 
 const DELAY_MS = 250;
@@ -11,6 +11,6 @@ export async function respond<T>(fn: () => T | null): Promise<T> {
   return value;
 }
 
-export function fail(code: ErrorCode, message = code): never {
-  throw new ApiError(code, message, 400);
+export function fail(code: ErrorCode, message: string = code): never {
+  throw new ApiError(code, message, ERROR_HTTP_STATUS[code]);
 }

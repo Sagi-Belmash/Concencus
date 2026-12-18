@@ -54,6 +54,7 @@ export const mockDb = {
       return d ? toSummary(d) : s;
     });
     const mine = createdDebates
+      .map((d) => debates.get(d.id) ?? d)
       .filter((d) => !category || d.category?.slug === category)
       .map(toSummary);
     return { items: [...mine, ...base], nextCursor: null };
