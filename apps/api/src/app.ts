@@ -10,6 +10,7 @@ import { idempotencyPlugin } from './plugins/idempotency';
 import { jobsPlugin } from './plugins/jobs';
 import { rateLimitPlugin } from './plugins/rateLimit';
 import { redisPlugin } from './plugins/redis';
+import { argumentRoutes } from './routes/arguments';
 import { categoryRoutes } from './routes/categories';
 import { debateRoutes } from './routes/debates';
 import { healthRoutes } from './routes/health';
@@ -64,6 +65,7 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
       await v1.register(accountRoutes);
       await v1.register(categoryRoutes);
       await v1.register(debateRoutes);
+      await v1.register(argumentRoutes);
     },
     { prefix: '/v1' },
   );
