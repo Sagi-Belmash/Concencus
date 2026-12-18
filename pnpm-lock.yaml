@@ -63,6 +63,9 @@ importers:
       '@testcontainers/postgresql':
         specifier: ^12.2.3
         version: 12.2.3(bare-buffer@3.7.4)
+      '@testcontainers/redis':
+        specifier: ^12.2.3
+        version: 12.2.3(bare-buffer@3.7.4)
 
   apps/app:
     dependencies:
@@ -1823,6 +1826,9 @@ packages:
 
   '@testcontainers/postgresql@12.2.3':
     resolution: {integrity: sha512-Tv1Vu9zK5oagQ9oszzS2qrsNsdmNvPoyVWGbe95U3bqw8aM+hRW86k9nn00JOQi2dZ/BjRC4NoFW774kLLWgWg==}
+
+  '@testcontainers/redis@12.2.3':
+    resolution: {integrity: sha512-B1QGXI+8OdgHUmmUrG0ukBzrhsPF/1bsho5zMV+BJC56sjToGZBGwGoCCCi1Ag64CbPmMOmACbdHYc/Ua+DwIA==}
 
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
@@ -6054,6 +6060,15 @@ snapshots:
   '@sinclair/typebox@0.27.12': {}
 
   '@testcontainers/postgresql@12.2.3(bare-buffer@3.7.4)':
+    dependencies:
+      testcontainers: 12.2.3(bare-buffer@3.7.4)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+      - supports-color
+
+  '@testcontainers/redis@12.2.3(bare-buffer@3.7.4)':
     dependencies:
       testcontainers: 12.2.3(bare-buffer@3.7.4)
     transitivePeerDependencies:
