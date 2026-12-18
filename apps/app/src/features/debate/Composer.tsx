@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Image, Pressable, Text, TextInput, View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { uploadImage } from '../../api/uploads';
+import { useAuthState, useRequireAuth } from '../../auth';
 import { ActionButton } from './ActionButton';
 
 type Props = {
@@ -34,6 +35,8 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trimmed = body.trim();
+  const { signedIn } = useAuthState();
+  const requireAuth = useRequireAuth();
 
   const pickImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
@@ -49,7 +52,7 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
   };
 
   const submit = async () => {
-    if (!trimmed || busy) return;
+    if (!trimmed || busy || !requireAuth()) return;
     setBusy(true);
     setError(null);
     try {
@@ -69,6 +72,10 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
       <TextInput
         value={body}
         onChangeText={setBody}
+        // Signed out: tapping the box goes to sign-in (and comes back here).
+        onFocus={() => {
+          if (!signedIn) requireAuth();
+        }}
         placeholder={placeholder}
         multiline
         maxLength={LIMITS.body}
@@ -86,7 +93,7 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
       {error && <Text className="text-sm text-danger">{error}</Text>}
       <View className="flex-row items-center gap-3">
         {!image && (
-          <Pressable onPress={() => void pickImage()} accessibilityRole="button">
+          <Pressable onPress={() => requireAuth(() => void pickImage())} accessibilityRole="button">
             <Text className="text-sm font-semibold text-primary">Add image</Text>
           </Pressable>
         )}

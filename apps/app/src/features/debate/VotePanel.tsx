@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { newIdempotencyKey } from '../../api/client';
 import { errorText } from '../../api/errors';
+import { useRequireAuth } from '../../auth';
 import { useVote } from '../../hooks/useVote';
 import { HoldToVoteButton } from './HoldToVoteButton';
 
@@ -21,6 +22,7 @@ function cooldownText(nextAt: string | null): string | null {
 
 export function VotePanel({ debate }: Props) {
   const vote = useVote(debate.id);
+  const requireAuth = useRequireAuth();
   const [tooShort, setTooShort] = useState(false);
   const keyRef = useRef<{ side: Side; key: string } | null>(null);
 
@@ -63,7 +65,7 @@ export function VotePanel({ debate }: Props) {
             label={labelOf(debate, side)}
             pending={pendingSide === side}
             disabled={vote.isPending && pendingSide !== side}
-            onConfirm={() => cast(side)}
+            onConfirm={() => requireAuth(() => cast(side))}
             onTooShort={() => setTooShort(true)}
             className="flex-1"
           />
