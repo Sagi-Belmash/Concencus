@@ -17,7 +17,7 @@ export function PostMenu({ targetType, targetId, author }: Props) {
   const block = useBlock();
   const requireAuth = useRequireAuth();
 
-  const { id, username } = author;
+  const { id, username, displayName } = author;
   const canBlock = id !== null && username !== null && id !== me.data?.id;
   const alreadyBlocked = canBlock && !!me.data?.blockedUsers.some((b) => b.id === id);
 
@@ -54,9 +54,9 @@ export function PostMenu({ targetType, targetId, author }: Props) {
               <Text className="text-fg">Report</Text>
             </Pressable>
             {canBlock ? (
-              <Pressable className={`${item} border-t border-border`} onPress={toggleBlock} disabled={block.isPending}>
-                <Text className={alreadyBlocked ? 'text-fg' : 'text-danger'}>
-                  {alreadyBlocked ? `Unblock @${username}` : `Block @${username}`}
+              <Pressable className={`${item} border-t border-border`} onPress={() => requireAuth(toggleBlock) || setOpen(false)} disabled={block.isPending}>
+                <Text className={alreadyBlocked ? 'text-fg' : 'text-danger'} style={{ writingDirection: 'auto' }}>
+                  {alreadyBlocked ? `Unblock ${displayName}` : `Block ${displayName}`}
                 </Text>
               </Pressable>
             ) : null}

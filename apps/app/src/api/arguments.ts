@@ -11,6 +11,7 @@ import { api, newIdempotencyKey } from './client';
 import { USE_MOCKS } from './config';
 import { mockDb } from './mock/db';
 import { fail, respond } from './mock/respond';
+import { viewPost } from './mock/viewer';
 import { assertWritable } from './votes';
 
 export function getArguments(
@@ -19,7 +20,13 @@ export function getArguments(
   sort: ArgumentSort,
   cursor?: string,
 ): Promise<ArgumentsPage> {
-  if (USE_MOCKS) return respond(() => mockDb.arguments(debateId, side, sort));
+  if (USE_MOCKS) {
+    return respond(() => {
+      const stance = mockDb.getDebate(debateId)?.myStance ?? null;
+      const page = mockDb.arguments(debateId, side, sort);
+      return { ...page, items: page.items.map((p) => viewPost(p, stance)) };
+    });
+  }
   return api('GET', `/debates/${debateId}/arguments`, { query: { side, sort, cursor } });
 }
 

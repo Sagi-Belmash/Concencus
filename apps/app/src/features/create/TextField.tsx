@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 type Props = {
@@ -10,9 +11,10 @@ type Props = {
   placeholder?: string;
   multiline?: boolean;
   hint?: string;
+  ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
-export function TextField({ label, value, onChangeText, onBlur, error, maxLength, placeholder, multiline, hint }: Props) {
+export function TextField({ label, value, onChangeText, onBlur, error, maxLength, placeholder, multiline, hint, ref }: Props) {
   return (
     <View className="gap-1.5">
       <View className="flex-row items-baseline justify-between">
@@ -24,6 +26,7 @@ export function TextField({ label, value, onChangeText, onBlur, error, maxLength
         ) : null}
       </View>
       <TextInput
+        ref={ref}
         value={value}
         onChangeText={onChangeText}
         onBlur={onBlur}

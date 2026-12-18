@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react';
 import { Animated, Platform, Text, View } from 'react-native';
 import { netMindShift } from '../../lib/format';
 
-type Props = { toA: number; toB: number; labelA: string; labelB: string };
+type Props = { toA: number; toB: number; labelA: string; labelB: string; fullWidth?: boolean };
 
 /** Hero element: net minds changed and which side they moved toward. Bumps on every change. */
-export function MindChangeCounter({ toA, toB, labelA, labelB }: Props) {
+export function MindChangeCounter({ toA, toB, labelA, labelB, fullWidth = false }: Props) {
   const scale = useRef(new Animated.Value(1)).current;
   const prev = useRef(toA + toB);
   const { net, toward } = netMindShift(toA, toB);
@@ -25,12 +25,12 @@ export function MindChangeCounter({ toA, toB, labelA, labelB }: Props) {
 
   return (
     <View
-      className="max-w-40 items-center justify-center rounded-2xl border border-border bg-surface px-4 py-3"
+      className={`${fullWidth ? 'w-full' : 'max-w-40'} items-center justify-center rounded-2xl border border-border bg-bg px-4 py-3`}
       accessibilityLabel={`${net} ${net === 1 ? 'mind changer' : 'mind changers'}, ${towardText}`}
     >
-      <Animated.Text className={`text-4xl font-extrabold ${color}`} style={{ transform: [{ scale }] }}>
-        {net}
-      </Animated.Text>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Text className={`text-4xl font-extrabold ${color}`}>{net}</Text>
+      </Animated.View>
       <Text className="text-xs font-semibold uppercase text-muted">
         {net === 1 ? 'mind changer' : 'mind changers'}
       </Text>

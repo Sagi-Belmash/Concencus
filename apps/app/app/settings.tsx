@@ -1,8 +1,10 @@
 import { Redirect } from 'expo-router';
+import Head from 'expo-router/head';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorText } from '../src/api/errors';
+import { queryClient } from '../src/api/queryClient';
 import { RequireAuth, useAuthState } from '../src/auth';
 import { ScreenHeader } from '../src/features/profile/ScreenHeader';
 import { Section } from '../src/features/profile/Section';
@@ -16,21 +18,32 @@ import { useMe } from '../src/hooks/useMe';
 
 export default function SettingsScreen() {
   const { signOut } = useAuthState();
-  const [leaving, setLeaving] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'signingOut' | 'done'>('idle');
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   // Signing out here must land on the feed, not trip RequireAuth's redirect to sign-in.
-  if (leaving) return <Redirect href="/" />;
+  if (phase === 'done') return <Redirect href="/" />;
+  if (phase === 'signingOut') return <StateView loading />;
   const signOutToFeed = async () => {
-    setLeaving(true);
-    await signOut();
+    setSignOutError(null);
+    setPhase('signingOut');
+    try {
+      await signOut();
+      setPhase('done');
+    } catch {
+      setSignOutError("Couldn't sign you out. Check your connection and try again.");
+      setPhase('idle');
+    } finally {
+      queryClient.clear();
+    }
   };
   return (
     <RequireAuth>
-      <Settings onSignOut={signOutToFeed} />
+      <Settings onSignOut={signOutToFeed} signOutError={signOutError} />
     </RequireAuth>
   );
 }
 
-function Settings({ onSignOut }: { onSignOut: () => Promise<void> }) {
+function Settings({ onSignOut, signOutError }: { onSignOut: () => Promise<void>; signOutError: string | null }) {
   const me = useMe();
 
   const body = () => {
@@ -49,6 +62,7 @@ function Settings({ onSignOut }: { onSignOut: () => Promise<void> }) {
         </Section>
         <Section title="Account">
           <SignOutButton onSignOut={() => void onSignOut()} />
+          {signOutError ? <Text className="text-sm text-danger">{signOutError}</Text> : null}
         </Section>
         <Section title="Danger zone">
           <DeleteAccountSection onDeleted={onSignOut} />
@@ -59,6 +73,9 @@ function Settings({ onSignOut }: { onSignOut: () => Promise<void> }) {
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={['top']}>
+      <Head>
+        <title>Settings · Consensus</title>
+      </Head>
       <ScreenHeader title="Settings" />
       {body()}
     </SafeAreaView>

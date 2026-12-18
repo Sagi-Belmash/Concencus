@@ -20,19 +20,17 @@ export function ThreadNodeView({ node, debate, canReply, replyingTo, onReply }: 
   const rule = post.authorSide === 'A' ? 'bg-sideAMuted' : 'bg-sideBMuted';
   return (
     <View className="gap-2">
-      <ArgumentCard post={post} debate={debate} showReplyLink={false} />
-      <View className="flex-row gap-4 ps-3">
-        {canReply && replyingTo !== post.id ? (
-          <Pressable onPress={() => onReply(post.id)} accessibilityRole="button">
-            <Text className="text-sm font-semibold text-primary">Reply</Text>
-          </Pressable>
-        ) : null}
-        {continues ? (
-          <Pressable onPress={() => router.push(`/d/${debate.id}/t/${post.id}`)} accessibilityRole="link">
-            <Text className="text-sm font-semibold text-primary">Continue thread →</Text>
-          </Pressable>
-        ) : null}
-      </View>
+      <ArgumentCard
+        post={post}
+        debate={debate}
+        showReplyLink={false}
+        onReply={canReply && replyingTo !== post.id ? () => onReply(post.id) : undefined}
+      />
+      {continues ? (
+        <Pressable onPress={() => router.push(`/d/${debate.id}/t/${post.id}`)} accessibilityRole="link" className="ps-3">
+          <Text className="text-sm font-semibold text-primary">Continue thread →</Text>
+        </Pressable>
+      ) : null}
       {replyingTo === post.id ? (
         <ReplyComposer
           debateId={debate.id}

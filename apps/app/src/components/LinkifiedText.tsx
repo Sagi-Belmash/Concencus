@@ -1,23 +1,26 @@
-import { Linking, Text, type TextProps } from 'react-native';
-
-const URL_RE = /(https?:\/\/[^\s]*[^\s.,;:!?)\]'"])/g;
+import { Linking, Platform, Text, type TextProps } from 'react-native';
+import { linkify } from '../lib/linkify';
 
 type Props = Omit<TextProps, 'children'> & { children: string; className?: string };
 
 /** User text: plain text with tappable URLs. Never renders HTML. */
 export function LinkifiedText({ children, className, style, ...rest }: Props) {
-  const parts = children.split(URL_RE);
   return (
     <Text className={className} style={[{ writingDirection: 'auto' }, style]} {...rest}>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <Text key={i} className="text-primary underline" onPress={() => void Linking.openURL(part)}>
-            {part}
+      {linkify(children).map((seg, i) => {
+        if (!seg.href) return seg.text;
+        const href = seg.href;
+        // react-native-web renders href as a real <a>, so hover, new tab and "copy link" work.
+        const link =
+          Platform.OS === 'web'
+            ? { href, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }
+            : { onPress: () => void Linking.openURL(href) };
+        return (
+          <Text key={i} accessibilityRole="link" className="text-primary underline" {...link}>
+            {seg.text}
           </Text>
-        ) : (
-          part
-        ),
-      )}
+        );
+      })}
     </Text>
   );
 }
