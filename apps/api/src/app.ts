@@ -75,7 +75,7 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
       await v1.register(reportRoutes);
       await v1.register(blockRoutes);
       await v1.register(adminRoutes);
-      await v1.register(uploadRoutes);
+      await v1.register(uploadRoutes, { r2: env });
     },
     { prefix: '/v1' },
   );
