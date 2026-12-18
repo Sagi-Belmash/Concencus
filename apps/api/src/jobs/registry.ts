@@ -1,11 +1,22 @@
 import type { Db } from '@consensus/db';
+import type { Redis } from 'ioredis';
 import type { Logger } from '../services/account';
+import { closeDebates } from './closeDebates';
 import { purgeDeletedUsers } from './purgeDeletedUsers';
+import { reconcile } from './reconcile';
+import { refreshTrending } from './trending';
+import { detectVoteBursts } from './voteBurst';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** What a job processor gets: the API's own db + logger (workers run inside the API process). */
-export type JobDeps = { db: Db; log: Logger & { info: (obj: unknown, msg?: string) => void } };
+export type JobDeps = {
+  db: Db;
+  log: Logger & { info: (obj: unknown, msg?: string) => void };
+  /** The API's shared client; jobs that need Redis skip (with a warning) when it is absent. */
+  redis?: Redis;
+};
 
 export type RepeatableJob = {
   /** Also the BullMQ job scheduler id: stable, so restarts upsert instead of duplicating. */
@@ -29,6 +40,28 @@ export const REPEATABLE_JOBS: readonly RepeatableJob[] = [
         'purge-deleted-users done',
       );
       return { erased: res.userIds.length, purged: res.purgedIds.length };
+    },
+  },
+  { name: 'trending-score', everyMs: 5 * MINUTE_MS, run: ({ db }) => refreshTrending(db) },
+  {
+    name: 'close-ended-debates',
+    everyMs: MINUTE_MS,
+    run: async ({ db, log }) => {
+      const res = await closeDebates(db, log);
+      if (res.closed.length > 0) log.info(res, 'close-ended-debates done');
+      return res;
+    },
+  },
+  { name: 'reconcile-counters', everyMs: DAY_MS, run: ({ db, log }) => reconcile(db, log) },
+  {
+    name: 'vote-burst',
+    everyMs: 5 * MINUTE_MS,
+    run: async ({ db, log, redis }) => {
+      if (!redis) {
+        log.warn({}, 'vote-burst: no redis client; skipped');
+        return { flagged: 0 };
+      }
+      return { flagged: (await detectVoteBursts(db, redis, log)).length };
     },
   },
 ];
