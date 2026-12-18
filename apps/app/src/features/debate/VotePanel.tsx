@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { newIdempotencyKey } from '../../api/client';
 import { errorText } from '../../api/errors';
+import { useRequireAuth } from '../../auth';
 import { useVote } from '../../hooks/useVote';
 import { ActionButton } from './ActionButton';
 import { VoteConfirmSheet } from './VoteConfirmSheet';
@@ -22,6 +23,7 @@ function cooldownText(nextAt: string | null): string | null {
 
 export function VotePanel({ debate }: Props) {
   const vote = useVote(debate.id);
+  const requireAuth = useRequireAuth();
   const [picked, setPicked] = useState<Side | null>(null);
   const keyRef = useRef<{ side: Side; key: string } | null>(null);
 
@@ -63,8 +65,8 @@ export function VotePanel({ debate }: Props) {
     <View className="gap-3 rounded-2xl border border-border bg-surface p-4">
       <Text className="text-base font-semibold text-fg">Where do you stand?</Text>
       <View className="flex-row gap-3">
-        <ActionButton label={debate.sideALabel} variant="sideA" onPress={() => open('A')} className="flex-1" />
-        <ActionButton label={debate.sideBLabel} variant="sideB" onPress={() => open('B')} className="flex-1" />
+        <ActionButton label={debate.sideALabel} variant="sideA" onPress={() => requireAuth(() => open('A'))} className="flex-1" />
+        <ActionButton label={debate.sideBLabel} variant="sideB" onPress={() => requireAuth(() => open('B'))} className="flex-1" />
       </View>
       <VoteConfirmSheet
         side={picked}
