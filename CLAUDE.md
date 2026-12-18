@@ -8,12 +8,12 @@ Consensus is a debate app. Every debate has exactly two sides (A and B). Success
 One Expo codebase ships web + iOS + Android. We are in a **6-hour hackathon**: demo on web + Expo Go. No store builds.
 
 The golden demo path (must always work on `main`):
-sign in → feed → open debate → vote (confirm) → read the other side → tap "This changed my mind" on an argument → the split bar and the mind-change counter update live on a second screen.
+sign in → feed → open debate → vote (hold 1 s) → read the other side → tap "This changed my mind" on an argument → the split bar and the mind-change counter update live on a second screen.
 
 ## 2. Product rules (non-negotiable — enforce on the SERVER)
 
 1. A user holds **0 or 1 stance per debate** (`stances` primary key `(user_id, debate_id)`).
-2. **First vote is permanent.** The app shows a confirm sheet: "Vote for <Side A label>? You can only switch later if an argument changes your mind."
+2. **First vote is permanent.** No confirm sheet: the confirm step is **hold-to-vote**. The panel says "Hold your side for 1 second, then release. You can only switch later if an argument changes your mind." A short tap only warns "Too quick…" and casts nothing.
 3. **No retract, no "Undecided", no free switching.** The ONLY way to switch sides is `POST /debates/:id/mind-change` with a `creditedArgumentId`.
 4. Mind change rules:
    - User must already hold a stance.
@@ -174,7 +174,7 @@ Each person runs their agents in separate git worktrees/branches and is the inte
 
 ### Dev 2 — App experience (owns `apps/app/app`, `apps/app/src` except files listed under Dev 3)
 - **B1 Shell + feed + create**: tab navigation, API client + mock layer (`src/api`), feed (tabs, category filter, DebateCard with split bar), create debate (form, preview, end date picker, duplicate prompt).
-- **B2 Debate page**: split bar + hero mind-change counter, two columns ≥768 px / side switcher on phones, vote buttons + confirm sheet, ArgumentCard (side color, strong point, "This changed my mind", "author later changed their mind" badge, image), composer (text + 1 image), MindChangeSheet (confirm + optional note), closed result card, `useRealtime` wiring.
+- **B2 Debate page**: split bar + hero mind-change counter, two columns ≥768 px / side switcher on phones, hold-to-vote side buttons (1 s hold), ArgumentCard (side color, strong point, "This changed my mind", "author later changed their mind" badge, image), composer (text + 1 image), MindChangeSheet (confirm + optional note), closed result card, `useRealtime` wiring.
 - **B3 Threads + profile**: reply thread screen (3 levels + continue thread), profile + public profile (stats, badges, votes if shown), settings (show votes, blocked users, export, delete account), report/block menus on every post.
 
 ### Dev 3 — Platform + trust (owns root config, `apps/api/src/plugins`, `src/jobs`, `src/realtime`, `apps/app/app/sign-in.tsx`, `apps/app/app/admin/`, `apps/app/src/auth/`, routes `uploads`, `reports`, `admin`, `me/export`, `DELETE /me`)
