@@ -6,6 +6,7 @@ export default defineConfig(
   {
     ignores: [
       '**/node_modules/**',
+      '.claude/**', // agent worktrees live here
       '**/dist/**',
       '**/.expo/**',
       '**/web-build/**',
