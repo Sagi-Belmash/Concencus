@@ -1,9 +1,10 @@
-import type { ImageContentType, UploadResponse } from '@consensus/shared';
+import type { UploadBody, UploadResponse } from '@consensus/shared';
+import { prepareImage, type PickedImage } from '../media/prepareImage';
 import { api, ApiError, newIdempotencyKey } from './client';
 import { USE_MOCKS } from './config';
 import { respond } from './mock/respond';
 
-export function requestUpload(contentType: ImageContentType): Promise<UploadResponse> {
+export function requestUpload(body: UploadBody): Promise<UploadResponse> {
   if (USE_MOCKS) {
     return respond(() => ({
       uploadUrl: 'https://mock.invalid/upload',
@@ -11,15 +12,29 @@ export function requestUpload(contentType: ImageContentType): Promise<UploadResp
       expiresIn: 600,
     }));
   }
-  return api('POST', '/uploads', { body: { contentType } });
+  return api('POST', '/uploads', { body });
 }
 
-/** Presign, then PUT the local file to R2. Returns the imageKey for the post body. */
-export async function uploadImage(localUri: string, contentType: ImageContentType): Promise<string> {
-  const { uploadUrl, imageKey } = await requestUpload(contentType);
+/**
+ * Shrink + re-encode the picked image, presign, then PUT it to R2.
+ * The presigned URL signs content-type and content-length, so the bytes we PUT
+ * must be exactly the size we asked for. Returns the imageKey for the post body.
+ * Throws ImageTooLargeError if the image can't be made small enough.
+ */
+export async function uploadImage(picked: PickedImage): Promise<string> {
+  const prepared = await prepareImage(picked);
+  const { uploadUrl, imageKey } = await requestUpload({
+    contentType: prepared.contentType,
+    contentLength: prepared.size,
+  });
   if (USE_MOCKS) return imageKey;
-  const file = await fetch(localUri).then((r) => r.blob());
-  const res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file });
+  const file = await fetch(prepared.uri).then((r) => r.blob());
+  if (file.size !== prepared.size) throw new ApiError('INTERNAL', 'Image upload failed', 0);
+  const res = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': prepared.contentType },
+    body: file,
+  });
   if (!res.ok) throw new ApiError('INTERNAL', 'Image upload failed', res.status);
   return imageKey;
 }

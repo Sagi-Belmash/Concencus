@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { errorText } from '../../api/errors';
 import { uploadImage } from '../../api/uploads';
+import { ImageTooLargeError, type PickedImage } from '../../media/prepareImage';
 import { useAuthState, useRequireAuth } from '../../auth';
 import { ActionButton } from './ActionButton';
 
@@ -25,8 +26,6 @@ type Props = {
 };
 
 type WebKeyEvent = TextInputKeyPressEvent['nativeEvent'] & { ctrlKey?: boolean; metaKey?: boolean };
-
-type Picked = { uri: string; contentType: ImageContentType };
 
 const isImageType = (t: string | undefined | null): t is ImageContentType =>
   !!t && (IMAGE_CONTENT_TYPES as readonly string[]).includes(t);
@@ -43,7 +42,7 @@ function guessType(asset: ImagePicker.ImagePickerAsset): ImageContentType | null
 /** Text + at most one image. Used for arguments and replies. */
 export function Composer({ onSubmit, placeholder = 'Make your case…', submitLabel = 'Post', side }: Props) {
   const [body, setBody] = useState('');
-  const [image, setImage] = useState<Picked | null>(null);
+  const [image, setImage] = useState<PickedImage | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trimmed = body.trim();
@@ -54,13 +53,12 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
     const asset = res.canceled ? undefined : res.assets[0];
     if (!asset) return;
-    const contentType = guessType(asset);
-    if (!contentType) {
+    if (!guessType(asset)) {
       setError('Images must be JPEG, PNG or WebP.');
       return;
     }
     setError(null);
-    setImage({ uri: asset.uri, contentType });
+    setImage({ uri: asset.uri, width: asset.width, height: asset.height });
   };
 
   const submit = async () => {
@@ -68,12 +66,12 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
     setBusy(true);
     setError(null);
     try {
-      const imageKey = image ? await uploadImage(image.uri, image.contentType) : undefined;
+      const imageKey = image ? await uploadImage(image) : undefined;
       await onSubmit(trimmed, imageKey);
       setBody('');
       setImage(null);
     } catch (e) {
-      setError(errorText(e));
+      setError(e instanceof ImageTooLargeError ? e.message : errorText(e));
     } finally {
       setBusy(false);
     }
