@@ -3,16 +3,8 @@ import { PURGE_AFTER_MS } from '@consensus/shared';
 import { and, asc, eq, gt, inArray, isNotNull, like, lt, not, or } from 'drizzle-orm';
 import { deletedUsername, eraseImages, getAuthUserDeleter, type Logger } from '../services/account';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const PURGED_AUTH_PREFIX = 'purged:';
 const BATCH_SIZE = 100;
-
-/**
- * Job descriptor. TODO(C3): schedule as a repeatable BullMQ job every `everyMs` inside the
- * API process, calling `purgeDeletedUsers(app.db, { log: app.log })`. BullMQ is not a
- * dependency yet, so nothing runs this today.
- */
-export const PURGE_JOB = { name: 'purge-deleted-users', everyMs: DAY_MS } as const;
 
 export type PurgeResult = {
   /** Users whose PII was erased this run (includes ones still waiting for the Clerk delete). */
