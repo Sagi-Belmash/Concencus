@@ -122,3 +122,19 @@ describe('PUT/DELETE /blocks/:userId', () => {
     expect(bad.statusCode).toBe(400);
   });
 });
+
+describe('POST /uploads', () => {
+  it('401 anonymous, 400 for non-images and files over the cap', async () => {
+    const me = await makeUser(db);
+    const anon = await app.inject({ method: 'POST', url: '/v1/uploads', payload: { contentType: 'image/png', contentLength: 10 } });
+    expect(anon.statusCode).toBe(401);
+    for (const payload of [
+      { contentType: 'image/gif', contentLength: 10 },
+      { contentType: 'image/png', contentLength: 50 * 1024 * 1024 },
+      { contentType: 'image/png' },
+    ]) {
+      const res = await app.inject({ method: 'POST', url: '/v1/uploads', headers: as(me), payload });
+      expect(res.statusCode).toBe(400);
+    }
+  });
+});

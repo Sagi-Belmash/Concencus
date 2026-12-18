@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   IMAGE_CONTENT_TYPES,
   LIMITS,
+  MAX_IMAGE_BYTES,
   MODERATION_ACTIONS,
   REPORT_STATUSES,
   REPORT_TARGET_TYPES,
@@ -11,7 +12,11 @@ import { userRefSchema } from './users';
 
 /** POST /uploads → presigned R2 PUT. Use imageKey in argument/reply/avatar bodies. */
 export const uploadBodySchema = z
-  .object({ contentType: z.enum(IMAGE_CONTENT_TYPES) })
+  .object({
+    contentType: z.enum(IMAGE_CONTENT_TYPES),
+    /** Exact file size in bytes; the PUT must send this Content-Length. */
+    contentLength: z.number().int().positive().max(MAX_IMAGE_BYTES),
+  })
   .strict();
 export type UploadBody = z.infer<typeof uploadBodySchema>;
 export const uploadResponseSchema = z.object({
