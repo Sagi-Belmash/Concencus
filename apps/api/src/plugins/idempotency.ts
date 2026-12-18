@@ -16,18 +16,21 @@ declare module 'fastify' {
 }
 
 export type IdempotencyOptions = {
-  /** Scope keys per user. null → falls back to the client IP. */
+  /** Scope keys per user. null (anonymous) → the plugin does nothing; the route decides (usually 401). */
   getUserKey: (req: FastifyRequest) => string | null;
   /** How long a claim lives while the handler runs (crash safety). */
   inFlightTtlS?: number;
-  /** Max wait for Redis before failing open. */
+  /** Max wait for one Redis command before failing open. */
   redisTimeoutMs?: number;
+  /** Max wait for the (re)connect handshake; longer than a command so a cold start isn't a miss. */
+  connectTimeoutMs?: number;
 };
 
 /** Same limit votes.ts enforces; longer/missing keys are left to the route to reject. */
 const MAX_KEY_LENGTH = 200;
 const DEFAULT_IN_FLIGHT_TTL_S = 30;
 const DEFAULT_REDIS_TIMEOUT_MS = 500;
+const DEFAULT_CONNECT_TIMEOUT_MS = 3000;
 export const REPLAYED_HEADER = 'Idempotent-Replayed';
 
 type Pending = { state: 'pending'; fp: string };
@@ -100,18 +103,30 @@ function sendError(reply: FastifyReply, status: number, message: string) {
 export const idempotencyPlugin = fp(async (app: FastifyInstance, opts: IdempotencyOptions) => {
   const inFlightTtl = opts.inFlightTtlS ?? DEFAULT_IN_FLIGHT_TTL_S;
   const timeoutMs = opts.redisTimeoutMs ?? DEFAULT_REDIS_TIMEOUT_MS;
+  const connectMs = opts.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
   const redis = () => app.redis;
   const call = async <T>(fn: (r: Redis) => Promise<T>): Promise<T> => {
-    await ensureReady(redis(), timeoutMs);
+    await ensureReady(redis(), connectMs);
     return withTimeout(fn(redis()), timeoutMs);
   };
+
+  // Connect at startup so the first keyed request after boot is protected, not failed open.
+  app.addHook('onReady', async () => {
+    try {
+      await ensureReady(redis(), connectMs);
+    } catch (err) {
+      app.log.warn({ err }, 'idempotency: redis not reachable at startup, failing open until it is');
+    }
+  });
 
   app.addHook('preHandler', async (req, reply) => {
     if (!req.routeOptions.config.idempotent) return;
     const key = req.headers[IDEMPOTENCY_HEADER.toLowerCase()];
     if (typeof key !== 'string' || key.length === 0 || key.length > MAX_KEY_LENGTH) return;
 
-    const scope = opts.getUserKey(req) ?? `ip:${req.ip}`;
+    // Anonymous: never share a cache bucket (e.g. by IP); the route rejects the request itself.
+    const scope = opts.getUserKey(req);
+    if (scope === null) return;
     const redisKey = `idem:${scope}:${req.method}:${req.routeOptions.url ?? req.url}:${key}`;
     const fp = fingerprint(req);
     const pending: Pending = { state: 'pending', fp };

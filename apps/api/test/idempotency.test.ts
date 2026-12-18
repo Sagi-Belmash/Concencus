@@ -129,18 +129,19 @@ describe('idempotency plugin', () => {
     expect(t.state.runs).toBe(runs + 1);
   });
 
-  it('keys are scoped per user (and fall back to IP without a user)', async () => {
+  it('keys are scoped per user; anonymous requests are never cached (no IP fallback)', async () => {
     const key = randomUUID();
     const runs = t.state.runs;
     const u1 = await post({ key, user: 'scope-1' });
     const u2 = await post({ key, user: 'scope-2' });
-    const anon = await post({ key });
-    for (const r of [u1, u2, anon]) {
+    const anon1 = await post({ key });
+    const anon2 = await post({ key });
+    for (const r of [u1, u2, anon1, anon2]) {
       expect(r.statusCode).toBe(201);
       expect(r.headers[REPLAYED_HEADER.toLowerCase()]).toBeUndefined();
     }
-    expect(t.state.runs).toBe(runs + 3);
-    expect(await t.app.redis.exists(`idem:ip:127.0.0.1:POST:/things/:id:${key}`)).toBe(1);
+    expect(t.state.runs).toBe(runs + 4);
+    expect(await t.app.redis.exists(`idem:ip:127.0.0.1:POST:/things/:id:${key}`)).toBe(0);
   });
 
   it('does not cache errors: the claim is released and a retry runs the handler', async () => {

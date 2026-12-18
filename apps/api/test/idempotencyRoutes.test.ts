@@ -104,6 +104,31 @@ describe('Idempotency-Key on vote routes', () => {
     expect(await votes(other)).toMatchObject({ a: 0, b: 0 });
   });
 
+  it('two users with the same key + body both vote; no cross-user replay', async () => {
+    const d = await makeDebate(db, await makeUser(db));
+    const [u1, u2] = [await makeUser(db), await makeUser(db)];
+    const key = randomUUID();
+    const url = `/v1/debates/${d}/stance`;
+    const a = await app.inject({ method: 'POST', url, headers: { [STUB_USER_HEADER]: u1, 'idempotency-key': key }, payload: { side: 'A' } });
+    const b = await app.inject({ method: 'POST', url, headers: { [STUB_USER_HEADER]: u2, 'idempotency-key': key }, payload: { side: 'A' } });
+    expect([a.statusCode, b.statusCode]).toEqual([201, 201]);
+    expect(b.headers[REPLAYED_HEADER.toLowerCase()]).toBeUndefined();
+    expect(await votes(d)).toMatchObject({ a: 2, b: 0 });
+  });
+
+  it('anonymous request with a key → 401 every time, nothing cached', async () => {
+    const d = await makeDebate(db, await makeUser(db));
+    const key = randomUUID();
+    const req = () =>
+      app.inject({ method: 'POST', url: `/v1/debates/${d}/stance`, headers: { 'idempotency-key': key }, payload: { side: 'A' } });
+    for (const res of [await req(), await req()]) {
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toMatchObject({ code: 'UNAUTHENTICATED' });
+      expect(res.headers[REPLAYED_HEADER.toLowerCase()]).toBeUndefined();
+    }
+    expect(await app.redis.keys(`idem:*${key}`)).toEqual([]);
+  });
+
   it('missing header still → VALIDATION from the route', async () => {
     const d = await makeDebate(db, await makeUser(db));
     const u = await makeUser(db);
