@@ -19,7 +19,13 @@ export type StanceResponse = z.infer<typeof stanceResponseSchema>;
 export const mindChangeBodySchema = z
   .object({
     creditedArgumentId: idSchema,
-    note: z.string().trim().min(1).max(LIMITS.note).optional(),
+    /** Optional. An empty/blank string is accepted and treated as no note. */
+    note: z
+      .string()
+      .trim()
+      .max(LIMITS.note)
+      .optional()
+      .transform((s) => (s ? s : undefined)),
   })
   .strict();
 export type MindChangeBody = z.infer<typeof mindChangeBodySchema>;

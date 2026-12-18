@@ -17,6 +17,8 @@ export const ERROR_CODES = [
   'DAILY_LIMIT',
   'RATE_LIMITED',
   'BLOCKED',
+  /** Unhandled server error (500). Message is generic; details go to Sentry, never to the client. */
+  'INTERNAL',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -39,6 +41,7 @@ export const ERROR_HTTP_STATUS: Record<ErrorCode, number> = {
   COOLDOWN_ACTIVE: 429,
   DAILY_LIMIT: 429,
   RATE_LIMITED: 429,
+  INTERNAL: 500,
 };
 
 /** Every error response body: `{ code, message }`. `details` is optional extra data (e.g. retryAt, field issues). */

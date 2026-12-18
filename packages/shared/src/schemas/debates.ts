@@ -73,8 +73,15 @@ export type FeedQuery = z.infer<typeof feedQuerySchema>;
 export const feedPageSchema = paginated(debateSummarySchema);
 export type FeedPage = z.infer<typeof feedPageSchema>;
 
-/** POST /debates → 201 DebateDetail */
-export const createDebateBodySchema = z
+const labelsDiffer = (a?: string, b?: string) =>
+  a === undefined || b === undefined || a.toLowerCase() !== b.toLowerCase();
+const LABELS_DIFFER = { message: 'Side labels must be different', path: ['sideBLabel'] };
+
+/**
+ * Plain object form of the create body, without refinements. Use this when you need
+ * .pick()/.omit()/.extend() (e.g. form step schemas); Zod 4 forbids those on refined schemas.
+ */
+export const createDebateFieldsSchema = z
   .object({
     title: text(LIMITS.title),
     description: z.string().trim().max(LIMITS.description).optional(),
@@ -83,16 +90,18 @@ export const createDebateBodySchema = z
     categoryId: z.number().int().positive(),
     endsIn: endOptionSchema.default('none'),
   })
-  .strict()
-  .refine((b) => b.sideALabel.toLowerCase() !== b.sideBLabel.toLowerCase(), {
-    message: 'Side labels must be different',
-    path: ['sideBLabel'],
-  });
+  .strict();
+
+/** POST /debates → 201 DebateDetail */
+export const createDebateBodySchema = createDebateFieldsSchema.refine(
+  (b) => labelsDiffer(b.sideALabel, b.sideBLabel),
+  LABELS_DIFFER,
+);
 export type CreateDebateBody = z.infer<typeof createDebateBodySchema>;
 export type CreateDebateInput = z.input<typeof createDebateBodySchema>;
 
-/** PATCH /debates/:id (author, within 10 min). Side labels only while no votes exist. */
-export const patchDebateBodySchema = z
+/** Plain object form of the patch body (all keys optional), without refinements. */
+export const patchDebateFieldsSchema = z
   .object({
     title: text(LIMITS.title),
     description: z.string().trim().max(LIMITS.description).nullable(),
@@ -101,6 +110,14 @@ export const patchDebateBodySchema = z
   })
   .partial()
   .strict();
+
+/**
+ * PATCH /debates/:id (author, within 10 min). Side labels only while no votes exist.
+ * Needs at least one key. If only one label is sent, the server checks it against the stored other label.
+ */
+export const patchDebateBodySchema = patchDebateFieldsSchema
+  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to update' })
+  .refine((b) => labelsDiffer(b.sideALabel, b.sideBLabel), LABELS_DIFFER);
 export type PatchDebateBody = z.infer<typeof patchDebateBodySchema>;
 
 /** GET /debates/similar?title= */

@@ -27,6 +27,11 @@ const stats = (key: string) => {
   return rest;
 };
 const badges = (key: string) => computeBadges(userStatsOf(key));
+const votesOf = (key: string) =>
+  stancesOfUser(key).map(({ debate, side }) => {
+    const d = debateByN(debate);
+    return { debateId: d.id, debateTitle: d.title, side, sideLabel: side === 'A' ? d.sideALabel : d.sideBLabel };
+  });
 
 /** GET /categories */
 export const mockCategories = (): CategoriesResponse => ({ items: CATEGORIES });
@@ -113,6 +118,7 @@ export function mockMe(): Me {
     stats: stats(ME_KEY),
     badges: badges(ME_KEY),
     debatesCreatedToday: createdToday,
+    votes: votesOf(ME_KEY),
     blockedUsers: [{ ...userRef(blocked.key), id: blocked.id, username: blocked.username }],
   };
 }
@@ -130,17 +136,7 @@ export function mockProfile(username: string): PublicProfile | null {
     createdAt: hoursAgoIso(u.createdDaysAgo * 24),
     stats: stats(u.key),
     badges: badges(u.key),
-    votes: u.showVotes
-      ? stancesOfUser(u.key).map(({ debate, side }) => {
-          const d = debateByN(debate);
-          return {
-            debateId: d.id,
-            debateTitle: d.title,
-            side,
-            sideLabel: side === 'A' ? d.sideALabel : d.sideBLabel,
-          };
-        })
-      : null,
+    votes: u.showVotes ? votesOf(u.key) : null,
     blockedByMe: u.key === 'omer',
   };
 }

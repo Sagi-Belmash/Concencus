@@ -13,11 +13,18 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
+/**
+ * One payload goes to every subscriber, so per-viewer flags are stripped.
+ * Clients compute isMine as `argument.author.id === me.id`; markedHelpful/credited start false.
+ */
+export const broadcastArgumentSchema = argumentSchema.omit({ viewer: true });
+export type BroadcastArgument = z.infer<typeof broadcastArgumentSchema>;
+
 export const serverEventSchema = z.discriminatedUnion('type', [
   /** Throttled to 1/s per debate. */
   z.object({ type: z.literal('counts.updated'), debateId: idSchema, counts: debateCountsSchema }),
   /** Only visible posts are broadcast (after moderation passes, or immediately if moderation is async-hide). */
-  z.object({ type: z.literal('argument.created'), debateId: idSchema, argument: argumentSchema }),
+  z.object({ type: z.literal('argument.created'), debateId: idSchema, argument: broadcastArgumentSchema }),
   /** No user identity: votes are private. */
   z.object({
     type: z.literal('mind.changed'),

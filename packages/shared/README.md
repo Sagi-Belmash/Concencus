@@ -17,6 +17,9 @@ import { mockFeed, mockDebate, mockArguments, mockReplies, mockMe } from '@conse
 | `src/mocks/` | `mock*()` builders for every GET, built from `mocks/content` (the same content the db seed uses, with the same IDs) |
 
 Conventions:
+- Errors: the 16 codes from CLAUDE.md §6 plus `INTERNAL` (500) for unhandled errors. Unknown routes return `NOT_FOUND`.
+- `DELETE /me`, `DELETE /blocks/:userId` style "no body" successes return 204.
+- `argument.created` WS events carry `BroadcastArgument` (no `viewer`); compute `isMine` from `author.id`.
 - Timestamps are ISO strings. IDs are uuids. Lists are `{ items, nextCursor }`.
 - Request bodies are `.strict()`, so unknown keys (e.g. counts) are rejected.
 - Votes are private: `myStance` is only ever the viewer's own, and `mind.changed` events carry no user.

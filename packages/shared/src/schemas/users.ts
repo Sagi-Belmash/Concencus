@@ -80,6 +80,8 @@ export const meSchema = z.object({
   badges: z.array(badgeSchema),
   /** Debates created in the last 24 h; the app can show "x of 3 left today". */
   debatesCreatedToday: z.number().int().nonnegative(),
+  /** The user's own votes. Always present on /me, whatever showVotes says. */
+  votes: z.array(profileVoteSchema),
   /** For Settings → Blocked users. */
   blockedUsers: z.array(blockedUserSchema),
 });

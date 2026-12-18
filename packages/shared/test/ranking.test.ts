@@ -4,9 +4,13 @@ import {
   ERROR_CODES,
   ERROR_HTTP_STATUS,
   argumentScore,
+  broadcastArgumentSchema,
   computeBadges,
   createDebateBodySchema,
+  createDebateFieldsSchema,
   hotScore,
+  mindChangeBodySchema,
+  patchDebateBodySchema,
   winnerOf,
 } from '../src';
 
@@ -60,6 +64,24 @@ describe('misc', () => {
   it('every error code has an HTTP status and AppError carries it', () => {
     for (const code of ERROR_CODES) expect(ERROR_HTTP_STATUS[code]).toBeGreaterThanOrEqual(400);
     expect(new AppError('COOLDOWN_ACTIVE').status).toBe(429);
+    expect(new AppError('INTERNAL').status).toBe(500);
+  });
+  it('mind-change note: blank becomes undefined', () => {
+    const id = '00000000-0000-4000-8003-000000000001';
+    expect(mindChangeBodySchema.parse({ creditedArgumentId: id, note: '  ' }).note).toBeUndefined();
+    expect(mindChangeBodySchema.parse({ creditedArgumentId: id, note: ' ok ' }).note).toBe('ok');
+  });
+  it('patch debate: needs a key, labels must differ', () => {
+    expect(patchDebateBodySchema.safeParse({}).success).toBe(false);
+    expect(patchDebateBodySchema.safeParse({ sideALabel: 'Yes', sideBLabel: 'yes' }).success).toBe(false);
+    expect(patchDebateBodySchema.safeParse({ title: 'New title' }).success).toBe(true);
+  });
+  it('create debate fields schema supports pick()', () => {
+    expect(createDebateFieldsSchema.pick({ title: true }).safeParse({ title: 'Hi there' }).success).toBe(true);
+  });
+  it('argument.created carries no viewer flags', () => {
+    const shape = broadcastArgumentSchema.shape as Record<string, unknown>;
+    expect('viewer' in shape).toBe(false);
   });
   it('create debate rejects equal side labels and unknown keys', () => {
     const base = { title: 'Tabs or spaces?', sideALabel: 'Tabs', sideBLabel: 'tabs', categoryId: 2 };
