@@ -1,7 +1,7 @@
 /**
  * Demo seed. Builds rows from @consensus/shared/mocks content (same IDs as the
  * app's mock fixtures), then recomputes every counter from the source tables.
- * Wipes all data first: refuses to run when NODE_ENV=production unless SEED_FORCE=1.
+ * Wipes all data first. Refuses any non-local DATABASE_URL (e.g. Neon) unless SEED_FORCE=1.
  */
 import { sql } from 'drizzle-orm';
 import { otherSide } from '@consensus/shared';
@@ -14,8 +14,11 @@ const {
   crowdUser, debateByN, depthOf, namedStances, postByN, rootOf, userByKey,
 } = content;
 
-if (process.env.NODE_ENV === 'production' && process.env.SEED_FORCE !== '1') {
-  throw new Error('Refusing to seed in production (set SEED_FORCE=1 to override)');
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres', 'db']);
+const target = new URL(process.env.DATABASE_URL ?? 'postgres://invalid');
+console.log(`seed target: ${target.hostname}:${target.port || 5432}${target.pathname}`);
+if (!LOCAL_HOSTS.has(target.hostname) && process.env.SEED_FORCE !== '1') {
+  throw new Error(`Refusing to wipe non-local DB ${target.hostname} (set SEED_FORCE=1 to override)`);
 }
 
 const now = Date.now();
@@ -88,7 +91,7 @@ try {
       for (let i = 0; i < d.crowd.a + d.crowd.b; i++) {
         const side = i < d.crowd.a ? 'A' : 'B';
         const id = crowdUser(i).id;
-        stanceRows.push({ userId: id, debateId: d.id, side, createdAt: ago(d.createdHoursAgo * Math.random()) });
+        stanceRows.push({ userId: id, debateId: d.id, side, createdAt: ago(d.createdHoursAgo * (0.5 + 0.5 * Math.random())) });
         const key = `${d.n}:${side}`;
         crowdOnSide.set(key, [...(crowdOnSide.get(key) ?? []), id]);
       }
@@ -121,7 +124,8 @@ try {
           fromSide: otherSide(p.side),
           toSide: p.side,
           creditedArgumentId: p.id,
-          createdAt: ago(Math.max(0.1, p.hoursAgo * Math.random())),
+          // before every crowd stance time (>= created/2), after the post
+          createdAt: ago(Math.max(0.05, p.hoursAgo * 0.5 * Math.random())),
         });
       }
     }
@@ -153,7 +157,9 @@ try {
   const [row] = await db.execute<{ debates: number; args: number; stances: number; mc: number }>(sql`
     select (select count(*) from debates)::int as debates, (select count(*) from arguments)::int as args,
            (select count(*) from stances)::int as stances, (select count(*) from mind_changes)::int as mc`);
-  console.log('seeded', row, 'counters set', fixed);
+  console.log('seeded', row, 'counters set', {
+    debates: fixed.debates.length, arguments: fixed.arguments.length, users: fixed.users.length,
+  });
 } finally {
   await client.end();
 }
