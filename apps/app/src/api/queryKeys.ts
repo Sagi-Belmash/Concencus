@@ -11,5 +11,8 @@ export const qk = {
     ['arguments', debateId, side, sort] as const,
   replies: (argumentId: string) => ['replies', argumentId] as const,
   me: ['me'] as const,
+  /** Mutation keys: live counts.updated is skipped while one of these is in flight. */
+  voteMutation: (debateId: string) => ['vote', debateId] as const,
+  mindChangeMutation: (debateId: string) => ['mindChange', debateId] as const,
   profile: (username: string) => ['profile', username] as const,
 };

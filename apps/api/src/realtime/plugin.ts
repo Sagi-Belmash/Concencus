@@ -2,6 +2,7 @@ import websocket from '@fastify/websocket';
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import { Redis } from 'ioredis';
+import { debateChannel } from '@consensus/shared';
 import { setPublisher } from '../services/events';
 import { attachSocket, HEARTBEAT_MS, type LiveSocket } from './connection';
 import { createHub } from './hub';
@@ -11,7 +12,8 @@ import { createRedisPublisher, PUBLISHER_REDIS_OPTIONS } from './publisher';
 export const MAX_SUBSCRIPTIONS_PER_SOCKET = 20;
 /** Client messages are tiny JSON objects. */
 const MAX_PAYLOAD_BYTES = 1024;
-const CHANNEL_PREFIX = 'debate:';
+/** `debate:` — derived so it can't drift from the shared channel name. */
+const CHANNEL_PREFIX = debateChannel('');
 
 /**
  * WebSocket `/v1/ws` + Redis pub/sub (CLAUDE.md §6). Public: no auth, any token is ignored.
@@ -43,7 +45,7 @@ export const realtimePlugin = fp(async (app: FastifyInstance, opts: { redisUrl: 
 
   await app.register(websocket, { options: { maxPayload: MAX_PAYLOAD_BYTES } });
   app.get('/v1/ws', { websocket: true }, (socket) => {
-    const live = attachSocket(socket, hub, () => sockets.delete(live));
+    const live = attachSocket(socket, hub, app.log, () => sockets.delete(live));
     sockets.add(live);
   });
 

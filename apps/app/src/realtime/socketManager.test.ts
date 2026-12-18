@@ -1,6 +1,14 @@
 import type { ServerEvent } from '@consensus/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BACKOFF_MAX_MS, createSocketManager, IDLE_CLOSE_MS, PING_MS, STALE_MS, type SocketLike } from './socketManager';
+import {
+  BACKOFF_MAX_MS,
+  createSocketManager,
+  IDLE_CLOSE_MS,
+  PING_MS,
+  STALE_MS,
+  WAKE_SILENCE_MS,
+  type SocketLike,
+} from './socketManager';
 
 const D1 = '00000000-0000-4000-8000-000000000001';
 const D2 = '00000000-0000-4000-8000-000000000002';
@@ -43,7 +51,7 @@ function setup() {
       return s;
     },
     onEvent: (e) => events.push(e),
-    onReconnect: (ids) => reconnects.push(ids),
+    onResync: (ids) => reconnects.push(ids),
   });
   return { m, sockets, events, reconnects, last: () => sockets.at(-1)! };
 }
@@ -154,5 +162,50 @@ describe('socket manager', () => {
     last().open();
     expect(m.isConnected()).toBe(true);
     expect(reconnects).toEqual([[D1]]);
+  });
+
+  describe('wake() on app resume', () => {
+    it('refetches watched debates and replaces a socket that went silent in the background', () => {
+      const { m, sockets, reconnects, last } = setup();
+      m.subscribe(D1);
+      last().open();
+      // Backgrounded: JS timers did not run, so no pings and nothing heard.
+      vi.setSystemTime(Date.now() + WAKE_SILENCE_MS + 1);
+      m.wake();
+      expect(reconnects).toEqual([[D1]]);
+      expect(sockets[0]!.closed).toBe(true);
+      expect(sockets).toHaveLength(2);
+      last().open();
+      expect(last().sent).toEqual([{ type: 'subscribe', debateId: D1 }]);
+      expect(m.isConnected()).toBe(true);
+    });
+
+    it('keeps a socket that was heard from recently and just pings it', () => {
+      const { m, sockets, last } = setup();
+      m.subscribe(D1);
+      last().open();
+      m.wake();
+      expect(sockets).toHaveLength(1);
+      expect(last().sent.at(-1)).toEqual({ type: 'ping' });
+    });
+
+    it('skips the backoff wait when the socket is down', () => {
+      const { m, sockets, last } = setup();
+      m.subscribe(D1);
+      for (let i = 0; i < 5; i++) last().close(); // only the first counts; others are no-ops
+      expect(sockets).toHaveLength(1);
+      m.wake();
+      expect(sockets).toHaveLength(2);
+    });
+
+    it('does nothing with no watched debates or while paused', () => {
+      const { m, sockets, reconnects } = setup();
+      m.wake();
+      m.subscribe(D1);
+      m.pause();
+      m.wake();
+      expect(sockets).toHaveLength(1);
+      expect(reconnects).toEqual([]);
+    });
   });
 });

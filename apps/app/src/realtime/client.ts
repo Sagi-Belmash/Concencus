@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { AppState } from 'react-native';
 import { qk } from '../api/queryKeys';
 import { API_URL, USE_MOCKS, WS_URL } from '../api/config';
 import { applyEvent } from './applyEvent';
@@ -38,9 +39,14 @@ export function getSocketManager(qc: QueryClient): SocketManager | null {
       url,
       createSocket: wrapWebSocket,
       onEvent: (e) => applyEvent(qc, e),
-      onReconnect: (ids) => {
+      onResync: (ids) => {
         for (const id of ids) void qc.invalidateQueries({ queryKey: qk.debate(id) });
       },
+    });
+    // Native: timers and sockets stall in the background; resync when the app is active again.
+    const m = manager;
+    AppState.addEventListener('change', (state) => {
+      if (state === 'active') m.wake();
     });
     // QA hook for the polling fallback: `__consensusRealtime.pause()` in the dev console.
     if (__DEV__) (globalThis as { __consensusRealtime?: SocketManager }).__consensusRealtime = manager;

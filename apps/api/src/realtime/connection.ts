@@ -18,7 +18,12 @@ function parse(raw: unknown) {
 }
 
 /** Wires one client socket to the hub: subscribe / unsubscribe / ping, heartbeat, cleanup. */
-export function attachSocket(socket: WebSocket, hub: Hub, onGone: () => void): LiveSocket {
+export function attachSocket(
+  socket: WebSocket,
+  hub: Hub,
+  log: { warn(obj: object, msg: string): void },
+  onGone: () => void,
+): LiveSocket {
   let alive = true;
   socket.on('pong', () => {
     alive = true;
@@ -29,8 +34,9 @@ export function attachSocket(socket: WebSocket, hub: Hub, onGone: () => void): L
     // Bad input is ignored: the contract has no error event, and a broken client just gets nothing.
     if (!msg?.success) return;
     const m = msg.data;
-    if (m.type === 'subscribe') hub.subscribe(socket, m.debateId);
-    else if (m.type === 'unsubscribe') hub.unsubscribe(socket, m.debateId);
+    if (m.type === 'subscribe') {
+      if (!hub.subscribe(socket, m.debateId)) log.warn({ debateId: m.debateId }, 'ws subscription cap reached');
+    } else if (m.type === 'unsubscribe') hub.unsubscribe(socket, m.debateId);
     else send(socket, { type: 'pong' });
   });
 

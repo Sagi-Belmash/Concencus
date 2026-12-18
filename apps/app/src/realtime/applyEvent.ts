@@ -3,6 +3,12 @@ import type { QueryClient } from '@tanstack/react-query';
 import { qk } from '../api/queryKeys';
 import { patchPost } from '../features/debate/postCache';
 
+function ownWriteInFlight(qc: QueryClient, debateId: string): boolean {
+  const voting = qc.isMutating({ mutationKey: qk.voteMutation(debateId) });
+  const changing = qc.isMutating({ mutationKey: qk.mindChangeMutation(debateId) });
+  return voting + changing > 0;
+}
+
 /** Applies one live event from `/v1/ws` to the TanStack Query caches. */
 export function applyEvent(qc: QueryClient, event: ServerEvent): void {
   if (event.type === 'pong') return;
@@ -10,6 +16,9 @@ export function applyEvent(qc: QueryClient, event: ServerEvent): void {
 
   switch (event.type) {
     case 'counts.updated': {
+      // Our own vote / mind change is in flight: don't overwrite its optimistic counts.
+      // Its onSuccess sets server counts and onSettled refetches, so nothing is lost.
+      if (ownWriteInFlight(qc, event.debateId)) return;
       const { counts } = event;
       qc.setQueryData<DebateDetail>(key, (d) =>
         d ? { ...d, counts, mindsChanged: counts.changesToA + counts.changesToB } : d,

@@ -15,8 +15,8 @@ export type ManagerOptions = {
   url: string;
   createSocket: (url: string) => SocketLike;
   onEvent: (event: ServerEvent) => void;
-  /** After a REconnect: these debates may have missed events, refetch them. */
-  onReconnect: (debateIds: string[]) => void;
+  /** After a reconnect or an app resume: these debates may have missed events, refetch them. */
+  onResync: (debateIds: string[]) => void;
 };
 
 const OPEN = 1;
@@ -27,6 +27,8 @@ export const PING_MS = 25_000;
 export const STALE_MS = 60_000;
 /** Keep the socket a little after the last screen leaves (back/forward navigation). */
 export const IDLE_CLOSE_MS = 10_000;
+/** On app resume, a socket that heard nothing for this long is presumed dead and replaced. */
+export const WAKE_SILENCE_MS = 30_000;
 
 /**
  * One app-wide socket. Screens subscribe per debate (refcounted); the manager connects on demand,
@@ -66,7 +68,7 @@ export function createSocketManager(opts: ManagerOptions) {
       lastSeen = Date.now();
       for (const debateId of refs.keys()) sendRaw({ type: 'subscribe', debateId });
       setConnected(true);
-      if (everOpened) opts.onReconnect([...refs.keys()]);
+      if (everOpened) opts.onResync([...refs.keys()]);
       everOpened = true;
       pingTimer = setInterval(() => {
         if (Date.now() - lastSeen > STALE_MS) s.close();
@@ -87,10 +89,7 @@ export function createSocketManager(opts: ManagerOptions) {
     s.onerror = () => s.close();
     s.onclose = () => {
       if (socket !== s) return;
-      socket = null;
-      if (pingTimer) clearInterval(pingTimer);
-      pingTimer = null;
-      setConnected(false);
+      detach();
       scheduleRetry();
     };
   }
@@ -102,15 +101,20 @@ export function createSocketManager(opts: ManagerOptions) {
     retryTimer = setTimeout(open, backoff / 2 + Math.random() * (backoff / 2));
   }
 
-  function shutdown() {
-    clear(retryTimer);
-    retryTimer = null;
+  /** Forget the current socket (its late onclose is then ignored) and report disconnected. */
+  function detach(): SocketLike | null {
     const s = socket;
     socket = null;
     if (pingTimer) clearInterval(pingTimer);
     pingTimer = null;
-    s?.close();
     setConnected(false);
+    return s;
+  }
+
+  function shutdown() {
+    clear(retryTimer);
+    retryTimer = null;
+    detach()?.close();
   }
 
   return {
@@ -134,6 +138,18 @@ export function createSocketManager(opts: ManagerOptions) {
     onStatus(listener: () => void): () => void {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    /**
+     * App came back to the foreground (native AppState 'active'). Refetch what we watch, replace a
+     * socket that went silent while backgrounded (it may be half-open), and skip any backoff wait.
+     */
+    wake() {
+      if (paused || refs.size === 0) return;
+      opts.onResync([...refs.keys()]);
+      if (socket?.readyState === OPEN && Date.now() - lastSeen > WAKE_SILENCE_MS) detach()?.close();
+      if (socket) return void sendRaw({ type: 'ping' });
+      attempt = 0;
+      open();
     },
     /** Dev/QA: drop the socket and stay down, so the polling fallback can be seen. */
     pause() {

@@ -35,6 +35,34 @@ describe('applyEvent', () => {
     expect(detail(qc)).toMatchObject({ counts, mindsChanged: 3 });
   });
 
+  it('counts.updated is skipped while our own vote or mind change is in flight', async () => {
+    for (const mutationKey of [qk.voteMutation(D), qk.mindChangeMutation(D)]) {
+      const qc = client();
+      let finish = () => {};
+      const gate = new Promise<void>((r) => (finish = r));
+      const pending = qc
+        .getMutationCache()
+        .build(qc, { mutationKey, mutationFn: () => gate })
+        .execute(undefined);
+      applyEvent(qc, { type: 'counts.updated', debateId: D, counts });
+      expect(detail(qc).counts.votesA).toBe(0);
+      finish();
+      await pending;
+      applyEvent(qc, { type: 'counts.updated', debateId: D, counts });
+      expect(detail(qc).counts).toEqual(counts);
+    }
+  });
+
+  it('a write on another debate does not block live counts', () => {
+    const qc = client();
+    void qc
+      .getMutationCache()
+      .build(qc, { mutationKey: qk.voteMutation('other'), mutationFn: () => new Promise<void>(() => {}) })
+      .execute(undefined);
+    applyEvent(qc, { type: 'counts.updated', debateId: D, counts });
+    expect(detail(qc).counts).toEqual(counts);
+  });
+
   it('mind.changed bumps the credited post, never the totals', () => {
     const qc = client();
     applyEvent(qc, {
