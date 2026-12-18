@@ -2,7 +2,15 @@ import { z } from 'zod';
 import { DEBATE_STATUSES, END_OPTIONS, FEED_SORTS, LIMITS } from '../constants';
 import { argumentSchema } from './arguments';
 import { categorySchema } from './categories';
-import { idSchema, paginated, paginationQuerySchema, sideSchema, text, timestampSchema } from './common';
+import {
+  idSchema,
+  maxCharsMessage,
+  paginated,
+  paginationQuerySchema,
+  sideSchema,
+  text,
+  timestampSchema,
+} from './common';
 import { userRefSchema } from './users';
 
 export const debateStatusSchema = z.enum(DEBATE_STATUSES);
@@ -73,6 +81,12 @@ export type FeedQuery = z.infer<typeof feedQuerySchema>;
 export const feedPageSchema = paginated(debateSummarySchema);
 export type FeedPage = z.infer<typeof feedPageSchema>;
 
+/** Form fields shared by create + edit, with friendly messages (the app shows them as-is). */
+const titleField = text(LIMITS.title, { required: 'Write a question', tooLong: maxCharsMessage(LIMITS.title) });
+const descriptionField = z.string().trim().max(LIMITS.description, { message: maxCharsMessage(LIMITS.description) });
+const sideALabelField = text(LIMITS.sideLabel, { required: 'Name side A', tooLong: maxCharsMessage(LIMITS.sideLabel) });
+const sideBLabelField = text(LIMITS.sideLabel, { required: 'Name side B', tooLong: maxCharsMessage(LIMITS.sideLabel) });
+
 const labelsDiffer = (a?: string, b?: string) =>
   a === undefined || b === undefined || a.toLowerCase() !== b.toLowerCase();
 const LABELS_DIFFER = { message: 'Side labels must be different', path: ['sideBLabel'] };
@@ -83,10 +97,10 @@ const LABELS_DIFFER = { message: 'Side labels must be different', path: ['sideBL
  */
 export const createDebateFieldsSchema = z
   .object({
-    title: text(LIMITS.title),
-    description: z.string().trim().max(LIMITS.description).optional(),
-    sideALabel: text(LIMITS.sideLabel),
-    sideBLabel: text(LIMITS.sideLabel),
+    title: titleField,
+    description: descriptionField.optional(),
+    sideALabel: sideALabelField,
+    sideBLabel: sideBLabelField,
     categoryId: z.number().int().positive(),
     endsIn: endOptionSchema.default('none'),
   })
@@ -103,10 +117,10 @@ export type CreateDebateInput = z.input<typeof createDebateBodySchema>;
 /** Plain object form of the patch body (all keys optional), without refinements. */
 export const patchDebateFieldsSchema = z
   .object({
-    title: text(LIMITS.title),
-    description: z.string().trim().max(LIMITS.description).nullable(),
-    sideALabel: text(LIMITS.sideLabel),
-    sideBLabel: text(LIMITS.sideLabel),
+    title: titleField,
+    description: descriptionField.nullable(),
+    sideALabel: sideALabelField,
+    sideBLabel: sideBLabelField,
   })
   .partial()
   .strict();
