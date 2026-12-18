@@ -1,0 +1,44 @@
+# Render Blueprint: API web service + Key Value (Redis). DB lives on Neon.
+services:
+  - type: web
+    name: consensus-api
+    runtime: node
+    plan: free
+    buildCommand: npm i -g pnpm@10.34.10 && pnpm i --frozen-lockfile
+    startCommand: pnpm --filter @consensus/api start
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: consensus-redis
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+  - type: keyvalue
+    name: consensus-redis
+    plan: free
+    maxmemoryPolicy: noeviction # required by BullMQ
+    ipAllowList: []
