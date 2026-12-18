@@ -10,6 +10,7 @@ import { idempotencyPlugin } from './plugins/idempotency';
 import { jobsPlugin } from './plugins/jobs';
 import { rateLimitPlugin } from './plugins/rateLimit';
 import { redisPlugin } from './plugins/redis';
+import { realtimePlugin } from './realtime/plugin';
 import { argumentRoutes } from './routes/arguments';
 import { categoryRoutes } from './routes/categories';
 import { debateRoutes } from './routes/debates';
@@ -24,7 +25,11 @@ function optionalUserId(req: FastifyRequest): string | null {
 }
 
 /** `deps` lets tests swap out external services (e.g. a fake Clerk verifier). */
-export type AppDeps = { auth?: Pick<AuthPluginOptions, 'verifyToken' | 'fetchProfile'> };
+export type AppDeps = {
+  auth?: Pick<AuthPluginOptions, 'verifyToken' | 'fetchProfile'>;
+  /** WebSocket + Redis pub/sub. Default: on, except in tests. */
+  realtime?: boolean;
+};
 
 export async function buildApp(env: Env, deps: AppDeps = {}) {
   const app = Fastify({
@@ -48,6 +53,8 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
   await app.register(redisPlugin, { url: env.REDIS_URL });
   // BullMQ queue + worker in this process (repeatables in jobs/registry.ts). Off in tests.
   await app.register(jobsPlugin, { redisUrl: env.REDIS_URL, enabled: env.NODE_ENV !== 'test' });
+  // WebSocket /v1/ws + Redis pub/sub for live debate updates (src/realtime).
+  await app.register(realtimePlugin, { redisUrl: env.REDIS_URL, enabled: deps.realtime ?? env.NODE_ENV !== 'test' });
   await app.register(authPlugin, { secretKey: env.CLERK_SECRET_KEY, jwtKey: env.CLERK_JWT_KEY, ...deps.auth });
   // Keys are per user (req.user is set by authPlugin's onRequest hook); anonymous requests skip replay.
   await app.register(idempotencyPlugin, { getUserKey: optionalUserId });
