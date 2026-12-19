@@ -28,7 +28,7 @@ const { db, client } = createDb(process.env.DATABASE_URL, { max: 1 });
 
 try {
   await db.transaction(async (tx) => {
-    await tx.execute(sql`truncate table vote_snapshots, notifications, moderation_actions, reports, blocks,
+    await tx.execute(sql`truncate table vote_snapshots, notifications, moderation_actions, reports, blocks, debate_tags, tags,
       reactions, mind_changes, arguments, stances, debates, categories, users restart identity cascade`);
 
     await tx.insert(schema.categories).values(CATEGORIES);
@@ -63,6 +63,22 @@ try {
         endsAt: d.endsInHours === null ? null : ago(-d.endsInHours),
         createdAt: ago(d.createdHoursAgo),
       })),
+    );
+
+    const tagNames = [...new Set(DEBATES.flatMap((d) => d.tags))].sort();
+    const tagRows = await tx
+      .insert(schema.tags)
+      .values(tagNames.map((name) => ({ name })))
+      .returning({ id: schema.tags.id, name: schema.tags.name });
+    const tagId = new Map(tagRows.map((t) => [t.name, t.id]));
+    await tx.insert(schema.debateTags).values(
+      DEBATES.flatMap((d) =>
+        d.tags.map((name) => {
+          const id = tagId.get(name);
+          if (id === undefined) throw new Error(`Seed tag missing: ${name}`);
+          return { debateId: d.id, tagId: id };
+        }),
+      ),
     );
 
     await tx.insert(schema.argumentsTable).values(

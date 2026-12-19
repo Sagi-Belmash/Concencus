@@ -10,10 +10,12 @@ import { idempotencyPlugin } from './plugins/idempotency';
 import { jobsPlugin } from './plugins/jobs';
 import { rateLimitPlugin } from './plugins/rateLimit';
 import { redisPlugin } from './plugins/redis';
+import { realtimePlugin } from './realtime/plugin';
 import { argumentRoutes } from './routes/arguments';
 import { categoryRoutes } from './routes/categories';
 import { debateRoutes } from './routes/debates';
 import { healthRoutes } from './routes/health';
+import { tagRoutes } from './routes/tags';
 import { accountRoutes } from './routes/account';
 import { userRoutes } from './routes/users';
 import { adminRoutes } from './routes/admin';
@@ -28,7 +30,11 @@ function optionalUserId(req: FastifyRequest): string | null {
 }
 
 /** `deps` lets tests swap out external services (e.g. a fake Clerk verifier). */
-export type AppDeps = { auth?: Pick<AuthPluginOptions, 'verifyToken' | 'fetchProfile'> };
+export type AppDeps = {
+  auth?: Pick<AuthPluginOptions, 'verifyToken' | 'fetchProfile'>;
+  /** WebSocket + Redis pub/sub. Default: on, except in tests. */
+  realtime?: boolean;
+};
 
 export async function buildApp(env: Env, deps: AppDeps = {}) {
   const app = Fastify({
@@ -61,6 +67,9 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
     // Tests share one IP (127.0.0.1) and maybe a local Redis: give each app its own counters.
     nameSpace: env.NODE_ENV === 'test' ? `rl:test:${randomUUID()}:` : 'rl:',
   });
+  // WebSocket /v1/ws + Redis pub/sub for live debate updates (src/realtime).
+  // After rateLimitPlugin: the limiter attaches via onRoute, so routes registered before it are never limited.
+  await app.register(realtimePlugin, { redisUrl: env.REDIS_URL, enabled: deps.realtime ?? env.NODE_ENV !== 'test' });
 
   // All API routes live under /v1. Register new route files here.
   await app.register(
@@ -69,6 +78,7 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
       await v1.register(voteRoutes);
       await v1.register(accountRoutes);
       await v1.register(categoryRoutes);
+      await v1.register(tagRoutes);
       await v1.register(debateRoutes);
       await v1.register(argumentRoutes);
       await v1.register(userRoutes);

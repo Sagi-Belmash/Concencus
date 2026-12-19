@@ -9,7 +9,7 @@ const creditable = (p: Argument) =>
   !p.viewer.isMine && !p.viewer.credited && p.author.id !== null && p.author.username !== null;
 
 async function findTarget(): Promise<{ debate: DebateDetail; post: Argument }> {
-  const feed = await getFeed('new', null);
+  const feed = await getFeed('new', null, null);
   for (const s of feed.items.filter((d) => d.status === 'open')) {
     const debate = await getDebate(s.id);
     const side = debate.myStance ? otherSide(debate.myStance) : 'B';

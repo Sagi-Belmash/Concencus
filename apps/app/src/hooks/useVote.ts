@@ -9,6 +9,7 @@ export function useVote(debateId: string) {
   const qc = useQueryClient();
   const key = qk.debate(debateId);
   return useMutation({
+    mutationKey: qk.voteMutation(debateId),
     mutationFn: ({ side, idempotencyKey }: Vars) => postStance(debateId, side, idempotencyKey),
     onMutate: async ({ side }) => {
       await qc.cancelQueries({ queryKey: key });

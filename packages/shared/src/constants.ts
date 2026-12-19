@@ -46,9 +46,21 @@ export const LIMITS = {
   displayName: 60,
   bio: 300,
   reportReason: 500,
+  tag: 24,
 } as const;
 
 export const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,30}$/;
+
+/** Max hashtags per debate. */
+export const MAX_TAGS_PER_DEBATE = 10;
+/**
+ * A normalised tag (lowercase, NFC, no `#`): 2–24 letters, digits, `_` or `-`,
+ * starting with a letter or digit. Unicode letters allowed, so Hebrew works (§2.19).
+ */
+export const TAG_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N}_-]{1,23}$/u;
+/** GET /tags: default and max page size. */
+export const TAGS_DEFAULT_LIMIT = 10;
+export const TAGS_MAX_LIMIT = 20;
 
 export const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export type ImageContentType = (typeof IMAGE_CONTENT_TYPES)[number];

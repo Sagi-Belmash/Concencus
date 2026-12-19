@@ -1,5 +1,24 @@
 import { demoId } from './people';
 
+/** Demo hashtags per debate (normalised, sorted). The seed inserts the same ones. */
+const TAGS_BY_N: Record<number, string[]> = {
+  1: ['remote', 'work'],
+  2: ['cooking', 'pineapple', 'pizza'],
+  3: ['ai', 'art'],
+  4: ['cooking', 'sandwich'],
+  5: ['kids', 'school'],
+  6: ['mars', 'space'],
+  7: ['football', 'var'],
+  8: ['books', 'movies'],
+  9: ['democracy', 'elections'],
+  10: ['coding'],
+  11: ['cars', 'cities'],
+  12: ['cooking', 'soup'],
+  13: ['coding', 'kids', 'school'],
+  14: ['4-day-week', 'work'],
+  15: ['climate', 'energy', 'nuclear'],
+};
+
 export type ContentDebate = {
   n: number;
   id: string;
@@ -14,6 +33,8 @@ export type ContentDebate = {
   endsInHours: number | null;
   /** Anonymous crowd stances (final sides) on top of named users' stances. */
   crowd: { a: number; b: number };
+  /** Hashtags (normalised, sorted by name). */
+  tags: string[];
 };
 
 const d = (
@@ -39,6 +60,7 @@ const d = (
   createdHoursAgo,
   endsInHours,
   crowd,
+  tags: TAGS_BY_N[n] ?? [],
 });
 
 export const DEBATES: ContentDebate[] = [

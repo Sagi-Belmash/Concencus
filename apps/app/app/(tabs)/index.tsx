@@ -12,7 +12,10 @@ export default function FeedScreen() {
   const router = useRouter();
   const sort = useFeedStore((s) => s.sort);
   const category = useFeedStore((s) => s.category);
-  const feed = useFeed(sort, category);
+  const tag = useFeedStore((s) => s.tag);
+  const setTag = useFeedStore((s) => s.setTag);
+  const showTag = useFeedStore((s) => s.showTag);
+  const feed = useFeed(sort, category, tag);
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
 
   const empty = feed.isPending ? (
@@ -23,6 +26,13 @@ export default function FeedScreen() {
       body={errorText(feed.error)}
       actionLabel="Try again"
       onAction={() => void feed.refetch()}
+    />
+  ) : tag ? (
+    <StateMessage
+      title={`No debates tagged #${tag}`}
+      body="Try another tag or topic."
+      actionLabel={`Clear #${tag}`}
+      onAction={() => setTag(null)}
     />
   ) : (
     <StateMessage
@@ -41,7 +51,9 @@ export default function FeedScreen() {
       <FlatList
         data={items}
         keyExtractor={(d) => d.id}
-        renderItem={({ item }) => <DebateCard debate={item} onPress={() => router.push(`/d/${item.id}`)} />}
+        renderItem={({ item }) => (
+          <DebateCard debate={item} onPress={() => router.push(`/d/${item.id}`)} onTagPress={showTag} />
+        )}
         ListHeaderComponent={<FeedHeader />}
         ListEmptyComponent={empty}
         ItemSeparatorComponent={() => <View className="h-3" />}
