@@ -1,7 +1,7 @@
 import type { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { TAB_ACTIVE, TAB_INACTIVE } from '../lib/tokens';
 import { TabIcon } from './TabIcon';
+import { TabLabel } from './TabLabel';
 
 type ScreenOptions = NonNullable<ComponentProps<typeof Tabs>['screenOptions']>;
 type Options = Exclude<ScreenOptions, (...args: never[]) => unknown>;
@@ -12,8 +12,8 @@ export function tabScreenOptions({ route }: { route: { name: string } }): Option
   const icon = ICONS[route.name];
   return {
     headerTitleAlign: 'center',
-    tabBarActiveTintColor: TAB_ACTIVE,
-    tabBarInactiveTintColor: TAB_INACTIVE,
-    tabBarIcon: icon ? ({ color }) => <TabIcon name={icon} color={color} /> : undefined,
+    // Token classes instead of tint colors: no hard-coded hex values (CLAUDE.md §8).
+    tabBarLabel: ({ focused, children }) => <TabLabel focused={focused}>{children}</TabLabel>,
+    tabBarIcon: icon ? ({ focused }) => <TabIcon name={icon} focused={focused} /> : undefined,
   };
 }
