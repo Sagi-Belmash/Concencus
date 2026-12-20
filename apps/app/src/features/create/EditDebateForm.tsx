@@ -12,8 +12,9 @@ import { Card } from '../../ui/Card';
 import { Field } from '../../ui/Field';
 import { SideTag } from '../../ui/Tags';
 import { Txt } from '../../ui/Txt';
+import { TagInput } from './TagInput';
 
-const editSchema = createDebateFieldsSchema.pick({ title: true, description: true });
+const editSchema = createDebateFieldsSchema.pick({ title: true, description: true, tags: true });
 type EditInput = z.input<typeof editSchema>;
 type EditOutput = z.output<typeof editSchema>;
 
@@ -34,19 +35,19 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
   const minutesLeft = useMinutesLeft(debate.editableUntil);
   const { control, handleSubmit } = useForm<EditInput, unknown, EditOutput>({
     resolver: zodResolver(editSchema),
-    defaultValues: { title: debate.title, description: debate.description ?? '' },
+    defaultValues: { title: debate.title, description: debate.description ?? '', tags: debate.tags },
   });
   const open = minutesLeft > 0;
 
   const onSubmit = handleSubmit((v) => {
-    edit.mutate({ title: v.title, description: v.description ? v.description : null }, { onSuccess: () => router.back() });
+    edit.mutate({ title: v.title, description: v.description ? v.description : null, tags: v.tags }, { onSuccess: () => router.back() });
   });
 
   return (
     <Card radius={16} padding={20} className="flex-col gap-5">
       <Txt size={13} tone={open ? 'ink2' : 'danger'} weight={open ? 'normal' : 'semibold'} auto className="leading-5">
         {open
-          ? `You can edit the question for ${minutesLeft} more ${minutesLeft === 1 ? 'minute' : 'minutes'}.`
+          ? `You can edit the question and hashtags for ${minutesLeft} more ${minutesLeft === 1 ? 'minute' : 'minutes'}.`
           : 'Debates can only be edited in the first 10 minutes.'}
       </Txt>
 
@@ -79,6 +80,14 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
             maxLength={LIMITS.description}
             error={fieldState.error?.message}
           />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="tags"
+        render={({ field, fieldState }) => (
+          <TagInput value={field.value ?? []} onChange={field.onChange} error={fieldState.error?.message} />
         )}
       />
 

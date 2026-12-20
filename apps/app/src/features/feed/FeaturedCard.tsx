@@ -8,6 +8,7 @@ import { countLabel, percentA } from '../../lib/format';
 import { shareLink } from '../../lib/share';
 import { statusLabel } from '../../lib/status';
 import { withVote } from '../../lib/withVote';
+import { tagChips } from '../../components/TagChip';
 import { Avatar } from '../../ui/Avatar';
 import { IconButton } from '../../ui/IconButton';
 import { MindsCount, SplitBar } from '../../ui/SplitBar';
@@ -18,10 +19,17 @@ import { toast } from '../../ui/Toast';
 import { tileStateFor } from '../../ui/tileState';
 import { CommunityReplies } from './CommunityReplies';
 
-type Props = { debate: DebateSummary; /** The viewer's side, null before they vote. */ stance: Side | null; onOpen: () => void };
+type Props = {
+  debate: DebateSummary;
+  /** The viewer's side, null before they vote. */
+  stance: Side | null;
+  onOpen: () => void;
+  /** Opening a hashtag on the card narrows the feed to it. */
+  onTagPress?: (tag: string) => void;
+};
 
 /** "Featured today": the first debate of the feed, large enough to answer from. */
-export function FeaturedCard({ debate, stance, onOpen }: Props) {
+export function FeaturedCard({ debate, stance, onOpen, onTagPress }: Props) {
   const router = useRouter();
   const vote = useFeedVote(debate);
   const my = stance ?? vote.optimistic;
@@ -77,7 +85,13 @@ export function FeaturedCard({ debate, stance, onOpen }: Props) {
           <MindsCount value={debate.mindsChanged} size={28} />
           <Meta
             className="mt-[14px] border-t border-line pt-[14px]"
-            items={[debate.category && hashtag(debate.category.name), debate.author.displayName, countLabel(counts.argumentCount, 'argument', 'arguments'), statusLabel(debate)]}
+            items={[
+              debate.category && hashtag(debate.category.name),
+              ...tagChips(debate.tags, onTagPress),
+              debate.author.displayName,
+              countLabel(counts.argumentCount, 'argument', 'arguments'),
+              statusLabel(debate),
+            ]}
           />
         </View>
 

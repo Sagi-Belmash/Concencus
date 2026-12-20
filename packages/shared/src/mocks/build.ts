@@ -1,5 +1,5 @@
 /** Converts demo content into API-shaped objects (the same shapes the real API returns). */
-import { DELETED_USER_LABEL, EDIT_WINDOW_MS } from '../constants';
+import { DELETED_USER_LABEL, EDIT_WINDOW_MS, type Side } from '../constants';
 import { computeBadges, winnerOf } from '../ranking';
 import type { Argument } from '../schemas/arguments';
 import type { DebateDetail, DebateResult, DebateSummary } from '../schemas/debates';
@@ -74,6 +74,7 @@ export function toSummary(d: ContentDebate): DebateSummary {
     sideALabel: d.sideALabel,
     sideBLabel: d.sideBLabel,
     category: CATEGORIES.find((c) => c.id === d.categoryId) ?? null,
+    tags: [...d.tags],
     author: userRef(d.author),
     status: isClosed(d) ? 'closed' : 'open',
     counts,
@@ -99,6 +100,10 @@ function resultOf(d: ContentDebate): DebateResult | null {
   };
 }
 
+/** Top-level arguments of one side in a demo debate. */
+const topLevelCount = (n: number, side: Side) =>
+  POSTS.filter((p) => p.debate === n && p.parent === null && p.side === side).length;
+
 export function toDetail(d: ContentDebate, viewer: string | null = ME_KEY): DebateDetail {
   const summary = toSummary(d);
   const created = new Date(summary.createdAt).getTime();
@@ -109,6 +114,8 @@ export function toDetail(d: ContentDebate, viewer: string | null = ME_KEY): Deba
     myStance: viewer ? stanceOf(viewer, d.n) : null,
     nextMindChangeAt: null,
     editableUntil: new Date(created + EDIT_WINDOW_MS).toISOString(),
+    argumentCountA: topLevelCount(d.n, 'A'),
+    argumentCountB: topLevelCount(d.n, 'B'),
     labelsLocked: summary.counts.votesA + summary.counts.votesB > 0,
     isMine: viewer === d.author,
     result: resultOf(d),

@@ -2,11 +2,12 @@
  * Mock responses for every GET in the contract. B agents call these from the
  * EXPO_PUBLIC_USE_MOCKS layer. All lists are a single page (nextCursor: null).
  */
-import type { ArgumentSort, FeedSort, Side } from '../constants';
+import { TAGS_DEFAULT_LIMIT, type ArgumentSort, type FeedSort, type Side } from '../constants';
 import { argumentScore, computeBadges, hotScore } from '../ranking';
 import type { ArgumentsPage, RepliesPage } from '../schemas/arguments';
 import type { CategoriesResponse } from '../schemas/categories';
 import type { DebateDetail, FeedPage, SimilarResponse } from '../schemas/debates';
+import type { TagsResponse } from '../schemas/tags';
 import type { AdminActionsPage, AdminReportsPage, DataExport } from '../schemas/trust';
 import type { Me, PublicProfile } from '../schemas/users';
 import { MOCK_NOW, hoursAgoIso, toArgument, toDetail, toSummary, userRef } from './build';
@@ -36,9 +37,10 @@ const votesOf = (key: string) =>
 /** GET /categories */
 export const mockCategories = (): CategoriesResponse => ({ items: CATEGORIES });
 
-/** GET /debates?sort=&category= */
-export function mockFeed(sort: FeedSort = 'trending', category?: string): FeedPage {
+/** GET /debates?sort=&category=&tag= (tag already normalised, e.g. via tagSchema) */
+export function mockFeed(sort: FeedSort = 'trending', category?: string, tag?: string): FeedPage {
   const items = DEBATES.filter((d) => {
+    if (tag && !d.tags.includes(tag)) return false;
     if (!category) return true;
     return CATEGORIES.find((c) => c.id === d.categoryId)?.slug === category;
   })
@@ -163,6 +165,18 @@ export function mockSimilar(title: string): SimilarResponse {
         similarity: Math.min(1, similarity),
       };
     });
+  return { items };
+}
+
+/** GET /tags?q=&limit=: prefix match with q, else most popular. q already normalised (tagsQuerySchema). */
+export function mockTags(q?: string, limit: number = TAGS_DEFAULT_LIMIT): TagsResponse {
+  const counts = new Map<string, number>();
+  for (const d of DEBATES) for (const t of d.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const items = [...counts]
+    .filter(([name]) => !q || name.startsWith(q))
+    .map(([name, debateCount]) => ({ name, debateCount }))
+    .sort((a, b) => b.debateCount - a.debateCount || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .slice(0, limit);
   return { items };
 }
 

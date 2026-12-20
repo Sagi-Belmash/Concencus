@@ -40,7 +40,7 @@ export function HashtagPicker({ categories, value, onChange, error }: Props) {
         ) : null}
         <View className="min-w-[140px] flex-1">
           <Field
-            label={selected ? 'Change hashtag' : 'Find a hashtag'}
+            label={selected ? 'Change topic' : 'Find a topic'}
             value={query}
             onChangeText={(text) => setQuery(text && !text.startsWith('#') ? `#${text}` : text)}
             onSubmitEditing={() => matches[0] && choose(matches[0])}
@@ -69,7 +69,7 @@ export function HashtagPicker({ categories, value, onChange, error }: Props) {
       ) : null}
       {query.length > 1 && matches.length === 0 ? (
         <Txt size={12} tone="ink3" auto className="mt-2">
-          No hashtag matches “{query}”. Pick one of the topics we have.
+          No topic matches “{query}”. Pick one of the topics we have.
         </Txt>
       ) : null}
     </View>

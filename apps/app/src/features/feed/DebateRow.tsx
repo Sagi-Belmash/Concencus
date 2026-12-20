@@ -7,18 +7,26 @@ import { hashtag } from '../../lib/hashtag';
 import { countLabel, percentA, timeAgo } from '../../lib/format';
 import { statusLabel } from '../../lib/status';
 import { withVote } from '../../lib/withVote';
+import { tagChips } from '../../components/TagChip';
 import { Avatar } from '../../ui/Avatar';
 import { HoldTile } from '../../ui/HoldTile';
+import { Meta } from '../../ui/Meta';
 import { Txt } from '../../ui/Txt';
 import { cardGlowStyle } from '../../ui/webStyles';
 import { useBreakpoints } from '../../ui/useBreakpoints';
 import { tileStateFor } from '../../ui/tileState';
 import { useFeedVote } from './useFeedVote';
 
-type Props = { debate: DebateSummary; /** The viewer's side, null before they vote. */ stance: Side | null };
+type Props = {
+  debate: DebateSummary;
+  /** The viewer's side, null before they vote. */
+  stance: Side | null;
+  /** Opening a hashtag on the row narrows the feed to it. */
+  onTagPress?: (tag: string) => void;
+};
 
 /** One debate in "All debates": the question on the left, its two answers to hold on the right. */
-export function DebateRow({ debate, stance }: Props) {
+export function DebateRow({ debate, stance, onTagPress }: Props) {
   const router = useRouter();
   const { compact } = useBreakpoints();
   const vote = useFeedVote(debate);
@@ -45,9 +53,15 @@ export function DebateRow({ debate, stance }: Props) {
       <Pressable accessibilityRole="link" onPress={open} className={compact ? 'shrink-0' : 'w-[43%] shrink-0'}>
         <View className={compact ? 'gap-2' : 'h-full flex-col justify-between gap-3 py-0.5'}>
           <View className="gap-[7px]">
-            <Txt size={11} tone="ink3" numberOfLines={1}>
-              {[debate.category ? hashtag(debate.category.name) : null, timeAgo(debate.createdAt), statusLabel(debate)].filter(Boolean).join(' · ')}
-            </Txt>
+            <Meta
+              tone="ink3"
+              items={[
+                debate.category ? hashtag(debate.category.name) : null,
+                ...tagChips(debate.tags, onTagPress),
+                timeAgo(debate.createdAt),
+                statusLabel(debate),
+              ]}
+            />
             <Txt size={19} weight="semibold" tone="ink" className="leading-[25px] tracking-[-0.018em]" auto>
               {debate.title}
             </Txt>

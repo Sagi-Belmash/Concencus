@@ -85,17 +85,26 @@ export async function reconcileCounters(db: Db) {
   return { debates, arguments: args, users };
 }
 
-/** §2.15 trending score for open debates (C3's 5-minute job). Skips rows whose score barely moved. */
+/**
+ * §2.15 trending score (C3's 5-minute job). Skips rows whose score barely moved.
+ * Every debate the feed lists (all but removed), not only open ones: a closed or locked
+ * debate must keep decaying, or it freezes at its peak and climbs Trending as others decay.
+ */
 export async function refreshHotScores(db: Db) {
   const res = await db.execute(sql`
     update debates set hot_score = ${sql.raw(HOT_SCORE_SQL)}
-    where status = 'open' and abs(hot_score - ${sql.raw(HOT_SCORE_SQL)}) > 1e-6`);
+    where status <> 'removed' and abs(hot_score - ${sql.raw(HOT_SCORE_SQL)}) > 1e-6`);
   return res.count;
 }
 
-/** Flip debates past ends_at to closed (C3's job; the API also checks ends_at on every write). */
+/**
+ * Flip debates past ends_at to closed (C3's job; the API also checks ends_at on every write).
+ * Locked debates close too: both are read-only, and closing gives them their result card.
+ * Whoever adds "unlock" (C4) must not reopen a debate whose ends_at has passed.
+ */
 export async function closeEndedDebates(db: Db) {
   return db.execute<{ id: string }>(
-    sql`update debates set status = 'closed' where status = 'open' and ends_at <= now() returning id`,
+    sql`update debates set status = 'closed'
+        where status in ('open', 'locked') and ends_at <= now() returning id`,
   );
 }

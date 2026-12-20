@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DEBATE_STATUSES, END_OPTIONS, FEED_SORTS, LIMITS } from '../constants';
 import { argumentSchema } from './arguments';
 import { categorySchema } from './categories';
+import { tagSchema, tagsSchema } from './tags';
 import {
   idSchema,
   maxCharsMessage,
@@ -34,6 +35,8 @@ export const debateSummarySchema = z.object({
   sideALabel: z.string(),
   sideBLabel: z.string(),
   category: categorySchema.nullable(),
+  /** Hashtags, normalised (no `#`), sorted by name. */
+  tags: z.array(z.string()),
   author: userRefSchema,
   status: debateStatusSchema,
   counts: debateCountsSchema,
@@ -64,6 +67,12 @@ export const debateDetailSchema = debateSummarySchema.extend({
   nextMindChangeAt: timestampSchema.nullable(),
   /** Title/description editable by the author until this time (created_at + 10 min). */
   editableUntil: timestampSchema,
+  /**
+   * Visible top-level arguments per side (no replies), for the column headers and side switcher.
+   * Hides authors blocked either way, so it matches the viewer's argument lists.
+   */
+  argumentCountA: z.number().int().nonnegative(),
+  argumentCountB: z.number().int().nonnegative(),
   /** Side labels lock at the first vote. */
   labelsLocked: z.boolean(),
   isMine: z.boolean(),
@@ -76,6 +85,8 @@ export const feedQuerySchema = paginationQuerySchema.extend({
   sort: feedSortSchema.default('trending'),
   /** Category slug. */
   category: z.string().min(1).max(64).optional(),
+  /** Hashtag, normalised like on create (`#Pizza` → `pizza`). Combines with category. */
+  tag: tagSchema.optional(),
 });
 export type FeedQuery = z.infer<typeof feedQuerySchema>;
 export const feedPageSchema = paginated(debateSummarySchema);
@@ -103,6 +114,7 @@ export const createDebateFieldsSchema = z
     sideBLabel: sideBLabelField,
     categoryId: z.number().int().positive(),
     endsIn: endOptionSchema.default('none'),
+    tags: tagsSchema.default([]),
   })
   .strict();
 
@@ -121,6 +133,8 @@ export const patchDebateFieldsSchema = z
     description: descriptionField.nullable(),
     sideALabel: sideALabelField,
     sideBLabel: sideBLabelField,
+    /** Replaces the whole set. Allowed in the edit window, even after the first vote. */
+    tags: tagsSchema,
   })
   .partial()
   .strict();

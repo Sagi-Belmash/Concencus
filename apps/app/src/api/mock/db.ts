@@ -26,8 +26,8 @@ let me: Me | null = null;
 const overlayPost = (a: Argument): Argument => posts.get(a.id) ?? a;
 
 function toSummary(d: DebateDetail): DebateSummary {
-  const { id, title, sideALabel, sideBLabel, category, author, status, counts, mindsChanged, endsAt, createdAt } = d;
-  return { id, title, sideALabel, sideBLabel, category, author, status, counts, mindsChanged, endsAt, createdAt };
+  const { id, title, sideALabel, sideBLabel, category, tags, author, status, counts, mindsChanged, endsAt, createdAt } = d;
+  return { id, title, sideALabel, sideBLabel, category, tags, author, status, counts, mindsChanged, endsAt, createdAt };
 }
 
 export const mockDb = {
@@ -48,14 +48,15 @@ export const mockDb = {
     debates.set(d.id, d);
   },
 
-  feed(sort: FeedSort, category: string | null): FeedPage {
-    const base = mockFeed(sort, category ?? undefined).items.map((s) => {
+  feed(sort: FeedSort, category: string | null, tag: string | null = null): FeedPage {
+    const base = mockFeed(sort, category ?? undefined, tag ?? undefined).items.map((s) => {
       const d = debates.get(s.id);
       return d ? toSummary(d) : s;
     });
     const mine = createdDebates
       .map((d) => debates.get(d.id) ?? d)
       .filter((d) => !category || d.category?.slug === category)
+      .filter((d) => !tag || d.tags.includes(tag))
       .map(toSummary);
     return { items: [...mine, ...base], nextCursor: null };
   },

@@ -3,10 +3,12 @@ import type { ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { LinkifiedText } from '../../components/LinkifiedText';
+import { tagChips } from '../../components/TagChip';
 import { countLabel, timeAgoLong } from '../../lib/format';
 import { hashtag } from '../../lib/hashtag';
 import { statusLabel } from '../../lib/status';
 import { shareLink } from '../../lib/share';
+import { useFeedStore } from '../../stores/feedStore';
 import { Avatar } from '../../ui/Avatar';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
@@ -19,6 +21,7 @@ import { PostMenu } from '../moderation/PostMenu';
 /** The top of the debate page: the question, what it means, who asked, and what can be done with it. */
 export function DebateHeadCard({ debate, children }: { debate: DebateDetail; children?: ReactNode }) {
   const router = useRouter();
+  const showTag = useFeedStore((state) => state.showTag);
   const closed = debate.status === 'closed';
   const canEdit = debate.isMine && Date.now() < new Date(debate.editableUntil).getTime();
   const share = async () => {
@@ -28,6 +31,11 @@ export function DebateHeadCard({ debate, children }: { debate: DebateDetail; chi
   const openAuthor = () => {
     if (debate.author.username) router.push(`/u/${debate.author.username}`);
   };
+  // A hashtag leads to the feed, filtered on it.
+  const openTag = (tag: string) => {
+    showTag(tag);
+    router.navigate('/');
+  };
 
   return (
     <View className="rounded-[16px] border border-line bg-card p-[22px]">
@@ -36,12 +44,15 @@ export function DebateHeadCard({ debate, children }: { debate: DebateDetail; chi
           {closed ? (
             <View className="mb-[10px] flex-row flex-wrap items-center gap-[10px]">
               <Tag icon={<Icon name="lock" size={13} className="text-ink2" />}>Closed</Tag>
-              <Meta items={[debate.category && hashtag(debate.category.name), debate.result && `ended ${timeAgoLong(debate.result.closedAt)}`]} />
+              <Meta
+                className="min-w-0 flex-1"
+                items={[debate.category && hashtag(debate.category.name), debate.result && `ended ${timeAgoLong(debate.result.closedAt)}`, ...tagChips(debate.tags, openTag)]}
+              />
             </View>
-          ) : debate.category ? (
-            <Txt size={11} tone="ink3" auto className="mb-2">
-              {hashtag(debate.category.name)}
-            </Txt>
+          ) : debate.category || debate.tags.length > 0 ? (
+            <View className="mb-2">
+              <Meta size={11} tone="ink3" items={[debate.category ? hashtag(debate.category.name) : null, ...tagChips(debate.tags, openTag)]} />
+            </View>
           ) : null}
           <Txt size={30} weight="semibold" tone="ink" auto className="leading-9 tracking-[-0.02em]">
             {debate.title}

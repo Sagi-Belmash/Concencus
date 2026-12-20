@@ -20,9 +20,9 @@ export function getCategories(): Promise<CategoriesResponse> {
   return api('GET', '/categories');
 }
 
-export function getFeed(sort: FeedSort, category: string | null, cursor?: string): Promise<FeedPage> {
-  if (USE_MOCKS) return respond(() => mockDb.feed(sort, category));
-  return api('GET', '/debates', { query: { sort, category, cursor } });
+export function getFeed(sort: FeedSort, category: string | null, tag: string | null, cursor?: string): Promise<FeedPage> {
+  if (USE_MOCKS) return respond(() => mockDb.feed(sort, category, tag));
+  return api('GET', '/debates', { query: { sort, category, tag, cursor } });
 }
 
 export function getDebate(id: string): Promise<DebateDetail> {
@@ -48,6 +48,7 @@ function mockCreateDebate(body: CreateDebateBody): DebateDetail {
     description: body.description ? body.description : null,
     sideALabel: body.sideALabel,
     sideBLabel: body.sideBLabel,
+    tags: body.tags,
     category,
     author: { id: me.id, username: me.username, displayName: me.displayName, avatarUrl: me.avatarUrl },
     status: 'open',
@@ -59,6 +60,8 @@ function mockCreateDebate(body: CreateDebateBody): DebateDetail {
     myStance: null,
     nextMindChangeAt: null,
     editableUntil: new Date(now + EDIT_WINDOW_MS).toISOString(),
+    argumentCountA: 0,
+    argumentCountB: 0,
     labelsLocked: false,
     isMine: true,
     result: null,
@@ -88,6 +91,7 @@ function mockPatchDebate(id: string, body: PatchDebateBody): DebateDetail | null
     description: body.description === undefined ? d.description : body.description || null,
     sideALabel: body.sideALabel ?? d.sideALabel,
     sideBLabel: body.sideBLabel ?? d.sideBLabel,
+    tags: body.tags ?? d.tags,
     editedAt: new Date().toISOString(),
   };
   mockDb.putDebate(next);

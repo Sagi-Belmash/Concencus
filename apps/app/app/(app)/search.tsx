@@ -18,7 +18,7 @@ import { hashtag } from '../../src/lib/hashtag';
 export default function SearchScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const feed = useFeed('top', null);
+  const feed = useFeed('top', null, null);
   const debates = feed.data?.pages.flatMap((page) => page.items) ?? [];
   const needle = query.trim().toLowerCase();
   const results = needle

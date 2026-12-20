@@ -1,5 +1,4 @@
 import type { ErrorCode } from '@consensus/shared';
-import { ImageTooLargeError } from '../media/prepareImage';
 import { isApiError } from './client';
 
 export const ERROR_TEXT: Record<ErrorCode, string> = {
@@ -23,6 +22,5 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
 };
 
 export function errorText(e: unknown): string {
-  if (e instanceof ImageTooLargeError) return e.message;
   return isApiError(e) ? ERROR_TEXT[e.code] : ERROR_TEXT.INTERNAL;
 }

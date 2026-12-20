@@ -16,7 +16,7 @@ const votesOf = (d: DebateSummary) => d.counts.votesA + d.counts.votesB;
  * on. They read the first page of the main feed.
  */
 export function FeedRail({ onOpen }: { onOpen: (debate: DebateSummary) => void }) {
-  const feed = useFeed('trending', null);
+  const feed = useFeed('trending', null, null);
   const debates = feed.data?.pages[0]?.items ?? [];
   const now = Date.now();
 

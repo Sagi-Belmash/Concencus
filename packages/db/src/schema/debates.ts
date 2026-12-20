@@ -76,7 +76,12 @@ export const stances = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.debateId] }), index('stances_debate_idx').on(t.debateId)],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.debateId] }),
+    index('stances_debate_idx').on(t.debateId),
+    // C3's vote-burst job scans recent stances every 5 min.
+    index('stances_created_at_idx').on(t.createdAt),
+  ],
 );
 
 export type Category = typeof categories.$inferSelect;

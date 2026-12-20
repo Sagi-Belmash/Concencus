@@ -15,14 +15,26 @@ export function requestUpload(body: UploadBody): Promise<UploadResponse> {
   return api('POST', '/uploads', { body });
 }
 
-/** Shrink + re-encode, presign, then PUT to R2. Returns the imageKey for the post body. */
-export async function uploadImage(image: PickedImage): Promise<string> {
-  const { uri, contentType, size } = await prepareImage(image);
-  const { uploadUrl, imageKey } = await requestUpload({ contentType, contentLength: size });
+/**
+ * Shrink + re-encode the picked image, presign, then PUT it to R2.
+ * The presigned URL signs content-type and content-length, so the bytes we PUT
+ * must be exactly the size we asked for. Returns the imageKey for the post body.
+ * Throws ImageTooLargeError if the image can't be made small enough.
+ */
+export async function uploadImage(picked: PickedImage): Promise<string> {
+  const prepared = await prepareImage(picked);
+  const { uploadUrl, imageKey } = await requestUpload({
+    contentType: prepared.contentType,
+    contentLength: prepared.size,
+  });
   if (USE_MOCKS) return imageKey;
-  // The blob sets Content-Length, which must equal the presigned contentLength.
-  const file = await fetch(uri).then((r) => r.blob());
-  const res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file });
+  const file = await fetch(prepared.uri).then((r) => r.blob());
+  if (file.size !== prepared.size) throw new ApiError('INTERNAL', 'Image upload failed', 0);
+  const res = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': prepared.contentType },
+    body: file,
+  });
   if (!res.ok) throw new ApiError('INTERNAL', 'Image upload failed', res.status);
   return imageKey;
 }

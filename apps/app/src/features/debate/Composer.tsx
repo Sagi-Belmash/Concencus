@@ -1,11 +1,12 @@
-import { LIMITS } from '@consensus/shared';
+import type { ImageContentType } from '@consensus/shared';
+import { IMAGE_CONTENT_TYPES, LIMITS } from '@consensus/shared';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Image, Platform, View, type TextInputKeyPressEvent } from 'react-native';
 import { errorText } from '../../api/errors';
 import { uploadImage } from '../../api/uploads';
+import { ImageTooLargeError, type PickedImage } from '../../media/prepareImage';
 import { useAuthState, useRequireAuth } from '../../auth';
-import type { PickedImage } from '../../media/prepareImage';
 import { ActButton } from '../../ui/ActButton';
 import { Button } from '../../ui/Button';
 import { TextArea } from '../../ui/TextArea';
@@ -24,8 +25,21 @@ type WebKeyEvent = TextInputKeyPressEvent['nativeEvent'] & { ctrlKey?: boolean; 
 /** The page's own limit on how close to the character limit the counter appears. */
 const COUNTER_FROM = 0.9;
 
+const isImageType = (t: string | undefined | null): t is ImageContentType =>
+  !!t && (IMAGE_CONTENT_TYPES as readonly string[]).includes(t);
+
+/** What kind of picture was picked, before it is re-encoded. */
+function guessType(asset: ImagePicker.ImagePickerAsset): ImageContentType | null {
+  if (isImageType(asset.mimeType)) return asset.mimeType;
+  const ext = asset.uri.split('?')[0]?.split('.').pop()?.toLowerCase();
+  if (ext === 'png') return 'image/png';
+  if (ext === 'webp') return 'image/webp';
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  return asset.mimeType ? null : 'image/jpeg';
+}
+
 /** Text and at most one image: an argument or a reply. */
-export function Composer({ onSubmit, placeholder = 'Make your case…', submitLabel = 'Post', postedAs }: Props) {
+export function Composer({ onSubmit, placeholder = 'Make the case…', submitLabel = 'Post', postedAs }: Props) {
   const [body, setBody] = useState('');
   const [image, setImage] = useState<PickedImage | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,6 +53,10 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
     const asset = res.canceled ? undefined : res.assets[0];
     if (!asset) return;
+    if (!guessType(asset)) {
+      setError('Images must be JPEG, PNG or WebP.');
+      return;
+    }
     setError(null);
     setImage({ uri: asset.uri, width: asset.width, height: asset.height });
   };
@@ -53,7 +71,7 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
       setBody('');
       setImage(null);
     } catch (e) {
-      setError(errorText(e));
+      setError(e instanceof ImageTooLargeError ? e.message : errorText(e));
     } finally {
       setBusy(false);
     }

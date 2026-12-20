@@ -1,9 +1,11 @@
 import type { Category, DebateSummary } from '@consensus/shared';
 import { View } from 'react-native';
+import { tagChips } from '../../components/TagChip';
 import { hashtag } from '../../lib/hashtag';
 import { timeLeft } from '../../lib/format';
 import { Avatar } from '../../ui/Avatar';
 import { HoldTile } from '../../ui/HoldTile';
+import { Meta } from '../../ui/Meta';
 import { Txt } from '../../ui/Txt';
 
 type Props = { debate: DebateSummary; category: Category | null };
@@ -14,9 +16,7 @@ export function DebatePreview({ debate, category }: Props) {
     <View className="flex-row items-stretch gap-[22px] rounded-[16px] border border-line bg-card px-6 py-5" accessible={false}>
       <View className="w-[43%] shrink-0 flex-col justify-between gap-3 py-0.5">
         <View className="gap-[7px]">
-          <Txt size={11} tone="ink3" numberOfLines={1}>
-            {category ? hashtag(category.name) : 'No discussion yet'} · now
-          </Txt>
+          <Meta tone="ink3" items={[category ? hashtag(category.name) : 'No discussion yet', ...tagChips(debate.tags), 'now']} />
           <Txt size={19} weight="semibold" tone="ink" auto className="leading-[25px] tracking-[-0.018em]">
             {debate.title}
           </Txt>
