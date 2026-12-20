@@ -1,10 +1,13 @@
 import type { Category } from '@consensus/shared';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { hashtag, matchCategories } from '../../lib/hashtag';
+import { Field } from '../../ui/Field';
+import { Txt } from '../../ui/Txt';
 
 type Props = { categories: Category[]; value: number | undefined; onChange: (id: number) => void; error?: string };
 
+/** "Discussion": which topic a debate belongs to. Pick from the list, or type to find one. */
 export function HashtagPicker({ categories, value, onChange, error }: Props) {
   const [query, setQuery] = useState('');
   const selected = categories.find((c) => c.id === value);
@@ -15,50 +18,60 @@ export function HashtagPicker({ categories, value, onChange, error }: Props) {
   };
 
   return (
-    <View className="gap-1.5">
-      <Text className="text-sm font-semibold text-fg">Hashtag</Text>
-      <View className={`flex-row flex-wrap items-center gap-2 rounded-xl border bg-bg px-3 py-2 ${error ? 'border-danger' : 'border-border'}`}>
+    <View>
+      <Txt size={13} weight="medium" tone="ink" className="mb-1.5">
+        Discussion
+      </Txt>
+      <View className="flex-row flex-wrap gap-1.5">
         {selected ? (
-          <View className="flex-row items-center gap-1 rounded-full bg-primary py-1 pe-1 ps-3">
-            <Text className="text-sm font-semibold text-onPrimary">{hashtag(selected.name)}</Text>
-            <Pressable
-              onPress={() => onChange(0)}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${hashtag(selected.name)}`}
-              className="h-5 w-5 items-center justify-center rounded-full"
-            >
-              <Text className="text-sm font-bold text-onPrimary">×</Text>
-            </Pressable>
-          </View>
-        ) : null}
-        <TextInput
-          value={query}
-          onChangeText={(t) => setQuery(t && !t.startsWith('#') ? `#${t}` : t)}
-          onSubmitEditing={() => matches[0] && choose(matches[0])}
-          placeholder={selected ? 'Change hashtag' : '#topic'}
-          autoCapitalize="none"
-          autoCorrect={false}
-          accessibilityLabel="Hashtag"
-          className="min-w-24 flex-1 py-0.5 text-base text-fg"
-          style={{ writingDirection: 'auto' }}
-        />
-      </View>
-      <View className="flex-row flex-wrap gap-2">
-        {matches.map((c) => (
           <Pressable
-            key={c.id}
-            onPress={() => choose(c)}
+            onPress={() => onChange(0)}
             accessibilityRole="button"
-            className="rounded-full border border-border bg-bg px-3 py-1"
+            accessibilityLabel={`Remove ${hashtag(selected.name)}`}
+            className="h-[30px] flex-row items-center gap-[6px] rounded-[9px] bg-solid ps-[10px] pe-2"
           >
-            <Text className="text-sm font-medium text-primary">{hashtag(c.name)}</Text>
+            <Txt size={12} weight="semibold" tone="onA">
+              {hashtag(selected.name)}
+            </Txt>
+            <Txt size={14} weight="bold" tone="onA">
+              ×
+            </Txt>
           </Pressable>
-        ))}
-        {query.length > 1 && matches.length === 0 ? (
-          <Text className="text-xs text-muted">No hashtag matches “{query}”. Pick one of the topics we have.</Text>
         ) : null}
+        <View className="min-w-[140px] flex-1">
+          <Field
+            label={selected ? 'Change hashtag' : 'Find a hashtag'}
+            value={query}
+            onChangeText={(text) => setQuery(text && !text.startsWith('#') ? `#${text}` : text)}
+            onSubmitEditing={() => matches[0] && choose(matches[0])}
+            autoCapitalize="none"
+            autoCorrect={false}
+            className="h-[36px]"
+            error={error}
+          />
+        </View>
       </View>
-      {error ? <Text className="text-xs text-danger">{error}</Text> : null}
+      {matches.length > 0 ? (
+        <View className="mt-2 flex-row flex-wrap gap-1.5">
+          {matches.map((c) => (
+            <Pressable
+              key={c.id}
+              onPress={() => choose(c)}
+              accessibilityRole="button"
+              className="h-[30px] flex-row items-center rounded-[9px] border border-border bg-transparent px-[10px]"
+            >
+              <Txt size={12} tone="ink2">
+                {hashtag(c.name)}
+              </Txt>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {query.length > 1 && matches.length === 0 ? (
+        <Txt size={12} tone="ink3" auto className="mt-2">
+          No hashtag matches “{query}”. Pick one of the topics we have.
+        </Txt>
+      ) : null}
     </View>
   );
 }

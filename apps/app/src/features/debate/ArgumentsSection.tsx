@@ -1,17 +1,28 @@
-import type { DebateDetail, Side } from '@consensus/shared';
+import type { ArgumentSort, DebateDetail, Side } from '@consensus/shared';
 import { otherSide } from '@consensus/shared';
 import { useEffect, useRef, useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
+import { Segmented, type TabItem } from '../../ui/Tabs';
+import { Txt } from '../../ui/Txt';
+import { useBreakpoints } from '../../ui/useBreakpoints';
 import { ArgumentColumn } from './ArgumentColumn';
-import { SideSwitcher } from './SideSwitcher';
-import { mustVoteToRead, VoteToReadGate } from './VoteToReadGate';
+import { ArgumentGate } from './ArgumentGate';
+import { mustVoteToRead } from './voteGate';
 
-const TWO_COLUMN_MIN_WIDTH = 768;
+const SORTS: readonly TabItem<ArgumentSort>[] = [
+  { key: 'top', label: 'Top' },
+  { key: 'new', label: 'New' },
+  { key: 'persuasive', label: 'Persuasive' },
+];
+const sides = (labelA: string, labelB: string): readonly TabItem<Side>[] => [
+  { key: 'A', label: labelA },
+  { key: 'B', label: labelB },
+];
 
-type Props = { debate: DebateDetail };
-
-export function ArgumentsSection({ debate }: Props) {
-  const { width } = useWindowDimensions();
+/** The arguments, a column a side. Held back until the reader has picked a side. */
+export function ArgumentsSection({ debate }: { debate: DebateDetail }) {
+  const { wide } = useBreakpoints();
+  const [sort, setSort] = useState<ArgumentSort>('top');
   const [side, setSide] = useState<Side>(debate.myStance ? otherSide(debate.myStance) : 'A');
   const prevStance = useRef(debate.myStance);
 
@@ -21,19 +32,30 @@ export function ArgumentsSection({ debate }: Props) {
     prevStance.current = debate.myStance;
   }, [debate.myStance]);
 
-  if (mustVoteToRead(debate)) return <VoteToReadGate debate={debate} />;
-  if (width >= TWO_COLUMN_MIN_WIDTH) {
-    return (
-      <View className="flex-row gap-4">
-        <ArgumentColumn debate={debate} side="A" showTitle />
-        <ArgumentColumn debate={debate} side="B" showTitle />
-      </View>
-    );
-  }
+  if (mustVoteToRead(debate)) return <ArgumentGate argumentCount={debate.counts.argumentCount} />;
+
+  // A finished debate keeps its arguments on show, quietly.
+  const tone = debate.status === 'open' ? '' : ' opacity-70';
   return (
-    <View className="gap-3">
-      <SideSwitcher debate={debate} value={side} onChange={setSide} />
-      <ArgumentColumn key={side} debate={debate} side={side} showTitle={false} />
+    <View className="mt-[26px]">
+      <View className="mb-[14px] flex-row items-center gap-[10px]">
+        <Txt size={15} weight="semibold" tone="ink" className="tracking-[-0.01em]">
+          Arguments
+        </Txt>
+        <View className="flex-1" />
+        <Segmented options={SORTS} value={sort} onChange={setSort} label="Sort arguments" />
+      </View>
+      {wide ? (
+        <View className={`flex-row items-start gap-4${tone}`}>
+          <ArgumentColumn debate={debate} side="A" sort={sort} />
+          <ArgumentColumn debate={debate} side="B" sort={sort} />
+        </View>
+      ) : (
+        <View className={`flex-col gap-3${tone}`}>
+          <Segmented options={sides(debate.sideALabel, debate.sideBLabel)} value={side} onChange={setSide} label="Which side's arguments" size="md" />
+          <ArgumentColumn key={side} debate={debate} side={side} sort={sort} />
+        </View>
+      )}
     </View>
   );
 }

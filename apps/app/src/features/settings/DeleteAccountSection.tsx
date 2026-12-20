@@ -1,12 +1,21 @@
 import { DELETED_USER_LABEL } from '@consensus/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { deleteMe } from '../../api/users';
+import { useMe } from '../../hooks/useMe';
+import { Button } from '../../ui/Button';
+import { Field } from '../../ui/Field';
+import { Txt } from '../../ui/Txt';
 
-export function DeleteAccountSection({ onDeleted }: { onDeleted: () => Promise<void> }) {
+type Props = { onDeleted: () => Promise<void> };
+
+/** Settings: erase this account. It asks for the username first, because it cannot be taken back. */
+export function DeleteAccountSection({ onDeleted }: Props) {
   const [confirming, setConfirming] = useState(false);
+  const [typed, setTyped] = useState('');
+  const me = useMe().data;
   const del = useMutation({
     mutationFn: deleteMe,
     onSuccess: async () => {
@@ -14,32 +23,52 @@ export function DeleteAccountSection({ onDeleted }: { onDeleted: () => Promise<v
       await onDeleted();
     },
   });
+  const sure = me !== undefined && typed.trim() === me.username;
 
   return (
-    <View className="gap-2">
-      <Pressable onPress={() => setConfirming(true)} className="self-start rounded-full bg-danger px-4 py-2">
-        <Text className="font-semibold text-onPrimary">Delete account</Text>
-      </Pressable>
-      <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => setConfirming(false)}>
-        <View className="flex-1 items-center justify-center bg-fg/40 p-6">
-          <View className="w-full max-w-md gap-3 rounded-3xl bg-bg p-5">
-            <Text className="text-lg font-semibold text-fg">Delete your account?</Text>
-            <Text className="text-fg">
-              Your name, avatar, email and images are erased, and your votes are hidden. Your arguments and replies stay so debates still make
-              sense, shown as &ldquo;{DELETED_USER_LABEL}&rdquo;. This can&apos;t be undone.
-            </Text>
-            {del.isError ? <Text className="text-sm text-danger">{errorText(del.error)}</Text> : null}
-            <View className="flex-row justify-end gap-2">
-              <Pressable onPress={() => setConfirming(false)} className="rounded-full px-4 py-2">
-                <Text className="font-semibold text-muted">Cancel</Text>
-              </Pressable>
-              <Pressable onPress={() => del.mutate()} disabled={del.isPending} className="rounded-full bg-danger px-4 py-2">
-                <Text className="font-semibold text-onPrimary">{del.isPending ? 'Deleting…' : 'Delete forever'}</Text>
-              </Pressable>
+    <View className="mt-2.5">
+      <Txt size={13} tone="ink2" auto className="leading-5">
+        Your name, avatar and email are erased and your votes stop being visible anywhere. What you wrote stays, under
+        &ldquo;{DELETED_USER_LABEL}&rdquo;, because the debates it sits in belong to everyone who read them.
+      </Txt>
+      {confirming ? (
+        <View className="mt-4 rounded-[12px] bg-raised p-4">
+          <Txt size={13} weight="medium" tone="ink">
+            This cannot be undone
+          </Txt>
+          <Txt size={12} tone="ink2" auto className="mt-1.5 leading-[19px]">
+            Type your username to confirm. Everything personal is purged within 30 days.
+          </Txt>
+          <View className="mt-3 flex-row flex-wrap items-center gap-[10px]">
+            <View className="min-w-0 flex-[1_1_150px]">
+              <Field
+                label={me?.username ?? 'Username'}
+                value={typed}
+                onChangeText={setTyped}
+                className="h-[36px]"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
             </View>
+            <Button
+              label="Cancel"
+              className="h-[36px]"
+              onPress={() => {
+                setConfirming(false);
+                setTyped('');
+              }}
+            />
+            <Button label="Delete" variant="danger" className="h-[36px]" disabled={!sure} busy={del.isPending} onPress={() => del.mutate()} />
           </View>
         </View>
-      </Modal>
+      ) : (
+        <Button label="Delete account" variant="danger" icon="trash" className="mt-4" onPress={() => setConfirming(true)} />
+      )}
+      {del.isError ? (
+        <Txt size={12} tone="danger" auto className="mt-2">
+          {errorText(del.error)}
+        </Txt>
+      ) : null}
     </View>
   );
 }

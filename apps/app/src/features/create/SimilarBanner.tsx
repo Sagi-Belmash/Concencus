@@ -1,27 +1,36 @@
 import type { SimilarDebate } from '@consensus/shared';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Button } from '../../ui/Button';
+import { Txt } from '../../ui/Txt';
 
-type Props = { items: SimilarDebate[] };
+const SHOWN = 3;
 
-export function SimilarBanner({ items }: Props) {
+/** The question is already being asked: join that debate rather than start it over. */
+export function SimilarBanner({ items }: { items: SimilarDebate[] }) {
   const router = useRouter();
-  if (items.length === 0) return null;
+  const shown = items.slice(0, SHOWN);
+  if (shown.length === 0) return null;
   return (
-    <View className="gap-2 rounded-xl border border-primary bg-surface p-3">
-      <Text className="text-sm font-semibold text-fg">Similar debate exists. Join that one instead?</Text>
-      {items.slice(0, 3).map((d) => (
-        <Pressable
+    <View className="gap-2 rounded-[12px] bg-raised p-[14px]">
+      <Txt size={13} weight="semibold" tone="ink">
+        A debate like this is already open
+      </Txt>
+      {shown.map((d) => (
+        <Txt
           key={d.id}
+          size={13}
+          tone="ink2"
+          auto
+          numberOfLines={1}
           onPress={() => router.push(`/d/${d.id}`)}
           accessibilityRole="link"
-          className="rounded-lg bg-bg px-3 py-2 active:bg-border"
+          className="leading-5"
         >
-          <Text className="text-sm font-medium text-primary" style={{ writingDirection: 'auto' }}>
-            {d.title}
-          </Text>
-        </Pressable>
+          {d.title} · {(d.counts.votesA + d.counts.votesB).toLocaleString()} votes
+        </Txt>
       ))}
+      <Button label="Join that one" variant="outline" size="sm" onPress={() => router.push(`/d/${shown[0].id}`)} />
     </View>
   );
 }

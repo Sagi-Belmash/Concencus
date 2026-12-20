@@ -1,16 +1,28 @@
+import type { ReactNode } from 'react';
 import type { ReportTargetType, UserRef } from '@consensus/shared';
 import { useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { useRequireAuth } from '../../auth';
 import { useBlock } from '../../hooks/useBlock';
 import { useMe } from '../../hooks/useMe';
+import { Icon } from '../../ui/Icon';
+import { Sheet } from '../../ui/Sheet';
+import { Txt } from '../../ui/Txt';
 import { ReportSheet } from './ReportSheet';
 
-type Props = { targetType: ReportTargetType; targetId: string; author: UserRef };
+type Props = {
+  targetType: ReportTargetType;
+  targetId: string;
+  author: UserRef;
+  /** Draws the button that opens the menu, for a page that wants its own. */
+  trigger?: (open: () => void) => ReactNode;
+};
 
-/** "⋯" menu for any post, debate or user: Report, and Block the author. */
-export function PostMenu({ targetType, targetId, author }: Props) {
+const TITLE: Record<ReportTargetType, string> = { argument: 'This argument', reply: 'This reply', debate: 'This debate', user: 'This person' };
+
+/** "Report" on any post, debate or user. It opens a small sheet: Report, and Block the author. */
+export function PostMenu({ targetType, targetId, author, trigger }: Props) {
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const me = useMe();
@@ -21,58 +33,72 @@ export function PostMenu({ targetType, targetId, author }: Props) {
   const canBlock = id !== null && username !== null && id !== me.data?.id;
   const alreadyBlocked = canBlock && !!me.data?.blockedUsers.some((b) => b.id === id);
 
+  const showMenu = () => setOpen(true);
+  const report = () => {
+    setOpen(false);
+    requireAuth(() => setReporting(true));
+  };
   const toggleBlock = () => {
     if (id === null || username === null) return;
-    block.mutate(
-      { user: { ...author, id, username }, blocked: !alreadyBlocked },
-      { onSuccess: () => setOpen(false) },
-    );
+    block.mutate({ user: { ...author, id, username }, blocked: !alreadyBlocked }, { onSuccess: () => setOpen(false) });
   };
 
-  const item = 'px-4 py-3 active:bg-surface';
   return (
     <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel="More actions"
-        hitSlop={8}
-        className="rounded-full px-2 py-1 active:bg-surface"
-      >
-        <Text className="text-lg leading-5 text-muted">⋯</Text>
-      </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable className="flex-1 items-center justify-center bg-fg/40 p-6" onPress={() => setOpen(false)}>
-          <View className="w-full max-w-xs overflow-hidden rounded-2xl bg-bg">
-            <Pressable
-              className={item}
-              onPress={() => {
-                setOpen(false);
-                requireAuth(() => setReporting(true));
-              }}
-            >
-              <Text className="text-fg">Report</Text>
-            </Pressable>
-            {canBlock ? (
-              <Pressable className={`${item} border-t border-border`} onPress={() => requireAuth(toggleBlock) || setOpen(false)} disabled={block.isPending}>
-                <Text className={alreadyBlocked ? 'text-fg' : 'text-danger'} style={{ writingDirection: 'auto' }}>
-                  {alreadyBlocked ? `Unblock ${displayName}` : `Block ${displayName}`}
-                </Text>
-              </Pressable>
-            ) : null}
-            {block.isError ? <Text className="px-4 pb-3 text-sm text-danger">{errorText(block.error)}</Text> : null}
-            <Pressable className={`${item} border-t border-border`} onPress={() => setOpen(false)}>
-              <Text className="text-muted">Cancel</Text>
-            </Pressable>
-          </View>
+      {trigger ? (
+        trigger(showMenu)
+      ) : (
+        <Pressable
+          onPress={showMenu}
+          accessibilityRole="button"
+          accessibilityLabel="Report or block"
+          className="h-[30px] w-[38px] items-center justify-center rounded-[9px] border border-border bg-transparent"
+        >
+          <Icon name="flag" size={14} className="text-ink2" />
         </Pressable>
-      </Modal>
-      <ReportSheet
-        visible={reporting}
-        onClose={() => setReporting(false)}
-        targetType={targetType}
-        targetId={targetId}
-      />
+      )}
+      <Sheet open={open} onClose={() => setOpen(false)} title={TITLE[targetType]}>
+        <View className="mt-2">
+          <MenuRow icon="flag" label="Report" onPress={report} />
+          {canBlock ? (
+            <MenuRow
+              icon={alreadyBlocked ? 'check' : 'close'}
+              label={alreadyBlocked ? `Unblock ${displayName}` : `Block ${displayName}`}
+              danger={!alreadyBlocked}
+              onPress={() => {
+                if (requireAuth(toggleBlock)) setOpen(false);
+              }}
+            />
+          ) : null}
+          {block.isError ? (
+            <Txt size={12} tone="danger" className="mt-2">
+              {errorText(block.error)}
+            </Txt>
+          ) : null}
+        </View>
+      </Sheet>
+      <ReportSheet open={reporting} onClose={() => setReporting(false)} targetType={targetType} targetId={targetId} />
     </>
+  );
+}
+
+function MenuRow({
+  icon,
+  label,
+  danger = false,
+  onPress,
+}: {
+  icon: 'flag' | 'check' | 'close';
+  label: string;
+  danger?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} className="h-[38px] flex-row items-center gap-[10px] rounded-[9px] px-3">
+      <Icon name={icon} size={15} className={danger ? 'text-danger' : 'text-ink2'} />
+      <Txt size={13} tone={danger ? 'danger' : 'ink'} auto>
+        {label}
+      </Txt>
+    </Pressable>
   );
 }

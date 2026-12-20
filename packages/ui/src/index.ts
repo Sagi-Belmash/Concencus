@@ -1,2 +1,2 @@
-// Designer owns this package: tokens (D1) + base components (D2).
-export {};
+// Tokens live here (D1). Base components are app-side in apps/app/src/ui.
+export { motion, type ThemePreference } from './tokens';

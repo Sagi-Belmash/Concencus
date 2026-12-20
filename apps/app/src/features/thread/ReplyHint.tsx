@@ -1,19 +1,15 @@
 import type { DebateDetail } from '@consensus/shared';
-import { router } from 'expo-router';
-import { Pressable, Text } from 'react-native';
+import { NoticeBar } from '../debate/NoticeBar';
 
-/** Shown instead of Reply actions when the viewer can't reply. Null when they can. */
+/** Why there is no reply box here. Nothing when the reader can reply. */
 export function ReplyHint({ debate }: { debate: DebateDetail }) {
-  if (debate.status === 'closed') {
-    return <Text className="rounded-xl bg-surface p-3 text-center text-muted">This debate has ended.</Text>;
-  }
-  if (debate.status !== 'open') {
-    return <Text className="rounded-xl bg-surface p-3 text-center text-muted">Replies are turned off here.</Text>;
-  }
-  if (debate.myStance !== null) return null;
-  return (
-    <Pressable onPress={() => router.push(`/d/${debate.id}`)} className="rounded-xl bg-surface p-3">
-      <Text className="text-center text-primary">Pick a side on the debate page to reply →</Text>
-    </Pressable>
-  );
+  const text =
+    debate.status === 'closed'
+      ? 'This debate has ended. Replies are closed.'
+      : debate.status !== 'open'
+        ? 'Replies are turned off here.'
+        : debate.myStance === null
+          ? 'Pick a side on the debate page to reply.'
+          : null;
+  return text ? <NoticeBar icon="info">{text}</NoticeBar> : null;
 }

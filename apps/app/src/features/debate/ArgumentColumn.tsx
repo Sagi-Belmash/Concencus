@@ -1,18 +1,25 @@
 import type { Argument, ArgumentSort, DebateDetail, Side } from '@consensus/shared';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { useArguments } from '../../hooks/useArguments';
 import { useCreatePost } from '../../hooks/useCreatePost';
-import { ActionButton } from './ActionButton';
+import { Button } from '../../ui/Button';
+import { Skeleton } from '../../ui/Feedback';
+import { SideTag } from '../../ui/Tags';
+import { toast } from '../../ui/Toast';
+import { Txt } from '../../ui/Txt';
+import { countLabel } from '../../lib/format';
 import { ArgumentCard } from './ArgumentCard';
 import { Composer } from './Composer';
-import { SortTabs } from './SortTabs';
 
-type Props = { debate: DebateDetail; side: Side; showTitle: boolean };
+type Props = { debate: DebateDetail; side: Side; sort: ArgumentSort };
 
-export function ArgumentColumn({ debate, side, showTitle }: Props) {
-  const [sort, setSort] = useState<ArgumentSort>('top');
+/** How long a post the reader just wrote keeps its outline, so it can be found under "top". */
+const HIGHLIGHT_MS = 2500;
+
+/** One side's arguments, newest pinned first, with the box to add one when the reader is on this side. */
+export function ArgumentColumn({ debate, side, sort }: Props) {
   const list = useArguments(debate.id, side, sort);
   const create = useCreatePost(debate.id);
   const label = side === 'A' ? debate.sideALabel : debate.sideBLabel;
@@ -31,7 +38,7 @@ export function ArgumentColumn({ debate, side, showTitle }: Props) {
 
   useEffect(() => {
     if (!highlightId) return;
-    const t = setTimeout(() => setHighlightId(null), 2500);
+    const t = setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
     return () => clearTimeout(t);
   }, [highlightId]);
 
@@ -39,44 +46,43 @@ export function ArgumentColumn({ debate, side, showTitle }: Props) {
     const created = await create.mutateAsync({ body, imageKey });
     setFresh((prev) => [{ post: created, at: Date.now() }, ...prev]);
     setHighlightId(created.id);
+    toast(`Posted to ${label}.`);
   };
 
   return (
-    <View className="flex-1 gap-3">
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        {showTitle && (
-          <Text
-            className={`text-lg font-bold ${side === 'A' ? 'text-sideA' : 'text-sideB'}`}
-            style={{ writingDirection: 'auto' }}
-          >
-            {label}
-          </Text>
-        )}
-        <SortTabs value={sort} onChange={setSort} />
+    <View className="min-w-0 flex-1 flex-col gap-3">
+      <View className="flex-row items-center gap-[9px] pb-0.5">
+        <SideTag side={side} label={label} />
+        <Txt size={12} tone="ink3" className="tabular-nums">
+          {countLabel(items.length, 'argument', 'arguments')}
+          {list.hasNextPage ? '+' : ''}
+        </Txt>
       </View>
-      {canPost && (
-        <Composer placeholder={`Argue for ${label}…`} side={side} onSubmit={post} />
-      )}
-      {list.isPending && <ActivityIndicator className="text-muted" />}
-      {list.isError && <Text className="text-sm text-danger">{errorText(list.error)}</Text>}
-      {list.isSuccess && items.length === 0 && (
-        <Text className="py-6 text-center text-muted" style={{ writingDirection: 'auto' }}>
-          No arguments yet. Be the first to argue for {label}.
-        </Text>
-      )}
+      {canPost ? <Composer placeholder={`Make the case for ${label}`} postedAs={label} submitLabel="Post argument" onSubmit={post} /> : null}
+      {list.isPending ? (
+        <View className="flex-col gap-3">
+          <Skeleton className="h-[132px] rounded-[14px]" />
+          <Skeleton className="h-[132px] rounded-[14px]" />
+        </View>
+      ) : null}
+      {list.isError ? (
+        <Txt size={13} tone="danger" auto>
+          {errorText(list.error)}
+        </Txt>
+      ) : null}
+      {list.isSuccess && items.length === 0 ? (
+        <Txt size={13} tone="ink3" auto className="py-6 text-center leading-5">
+          {canPost ? `No arguments yet. Be the first to argue for ${label}.` : 'No arguments yet.'}
+        </Txt>
+      ) : null}
       {items.map((p) => (
-        <View key={p.id} className={`rounded-2xl ${p.id === highlightId ? 'border-2 border-primary' : ''}`}>
-          <ArgumentCard post={p} debate={debate} showSideBadge={false} />
+        <View key={p.id} className={p.id === highlightId ? 'rounded-[14px] shadow-vote' : ''}>
+          <ArgumentCard post={p} debate={debate} />
         </View>
       ))}
-      {list.hasNextPage && (
-        <ActionButton
-          label="Load more"
-          variant="ghost"
-          onPress={() => void list.fetchNextPage()}
-          loading={list.isFetchingNextPage}
-        />
-      )}
+      {list.hasNextPage ? (
+        <Button label="Load more" variant="ghost" size="sm" busy={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />
+      ) : null}
     </View>
   );
 }

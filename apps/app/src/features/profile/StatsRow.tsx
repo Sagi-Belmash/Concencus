@@ -1,21 +1,27 @@
 import type { UserStats } from '@consensus/shared';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { compactNumber } from '../../lib/format';
+import { Txt } from '../../ui/Txt';
 
 const ITEMS: { key: keyof UserStats; label: string }[] = [
-  { key: 'mindsChanged', label: 'Minds changed' },
-  { key: 'persuadedCount', label: 'Persuaded' },
-  { key: 'debatesStarted', label: 'Debates' },
+  { key: 'debatesStarted', label: 'Debates started' },
   { key: 'argumentsPosted', label: 'Arguments' },
+  { key: 'mindsChanged', label: 'Minds changed' },
+  { key: 'persuadedCount', label: 'People persuaded' },
 ];
 
+/** The four numbers a profile is summed up by. */
 export function StatsRow({ stats }: { stats: UserStats }) {
   return (
-    <View className="flex-row rounded-2xl border border-border bg-surface py-3">
+    <View className="mt-6 flex-row flex-wrap gap-10 border-t border-line pt-5">
       {ITEMS.map(({ key, label }) => (
-        <View key={key} className="flex-1 items-center">
-          <Text className="text-xl font-bold text-fg">{compactNumber(stats[key])}</Text>
-          <Text className="mt-0.5 text-center text-xs text-muted">{label}</Text>
+        <View key={key}>
+          <Txt size={24} weight="semibold" tone="ink" className="tabular-nums tracking-[-0.02em]">
+            {compactNumber(stats[key])}
+          </Txt>
+          <Txt size={11} tone="ink3" className="mt-0.5">
+            {label}
+          </Txt>
         </View>
       ))}
     </View>

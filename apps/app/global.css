@@ -1,3 +1,69 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Design tokens (v3). The whole app reads its colour from here: one class on
+   the root — <html class="dark"> on the web, the colour-scheme setting on
+   native — swaps every value, and nothing below ever names a colour again.
+   The names are the prototype's, so the two never drift apart.
+   Use them through the Tailwind theme (bg-card, text-ink2, border-line, ...).
+   ------------------------------------------------------------------------- */
+:root {
+  --ground: #E3E7F0; --groundFade: rgba(227, 231, 240, 0.5);
+  --card: #FFFFFF; --raised: #EDEFF4; --line: #E0E3EB; --border: #7A84A0;
+  --avatar: #D5D9E3;
+  --text: #0B0E18; --text2: #4A5160; --text3: #5F6878;
+  --solid: #0B0E18; --onSolid: #F7F0F0;
+  --sideA: #23317E; --onA: #F4F5F8;
+  --sideB: #FFBF00; --onB: #0B0E18; --sideBEdge: #A97D00;
+  --washA: rgba(131, 170, 254, 0.80); --washB: rgba(250, 216, 131, 0.80); --onWash: #0B0E18;
+  --washLitA: rgba(255, 255, 255, 0.95); --washLitB: rgba(255, 255, 255, 0.95);
+  --washRingA: rgba(35, 49, 126, 0.16); --washRingB: rgba(169, 125, 0, 0.20);
+  --greyed: #E4E7EE; --onGreyed: #5F6878;
+  --glowA: #ADC1FF; --glowB: #E0BF86;
+  --flame: #D9480F; --ok: #2E6B4F; --danger: #9B2C2C;
+  --picA: #E6E9F1; --picB: #F2F4F8; --picInk: #79829A;
+  --shadow: rgba(11, 14, 24, 0.28);
+  --barGlass: rgba(227, 231, 240, 0.82); --focusHalo: rgba(255, 255, 255, 0.9);
+  --ringA: rgba(35, 49, 126, 0.22); --ringB: rgba(169, 125, 0, 0.24);
+  --dangerTint: rgba(155, 44, 44, 0.05); --dangerTint2: rgba(155, 44, 44, 0.10);
+  --dangerRing: rgba(155, 44, 44, 0.20); --dangerEdge: rgba(155, 44, 44, 0.33);
+  --inkTint: rgba(11, 14, 24, 0.10);
+  --shimmer: rgba(11, 14, 24, 0.055);
+  --scrim: rgba(11, 14, 24, 0.34);
+  --argGlowA: rgba(173, 193, 255, 0.72); --argGlowB: rgba(255, 191, 0, 0.24);
+  /* Native has no gradients, so the side glows become an even tint there. */
+  --tintA: #F3F6FF; --tintB: #FFF9EC;
+  --cardTintA: #F5F7FF; --cardTintB: #FDF8F0;
+}
+
+/* Dark is not light dimmed: side A lightens to carry on an ink ground and
+   side B keeps its gold. */
+.dark:root {
+  --ground: #0B0E18; --groundFade: rgba(11, 14, 24, 0.5);
+  --card: #141826; --raised: #1C2133; --line: #272D42; --border: #5F6C98;
+  --avatar: #2A3148;
+  --text: #F7F0F0; --text2: #B8BDD0; --text3: #8089A3;
+  --solid: #F7F0F0; --onSolid: #0B0E18;
+  --sideA: #709EFF; --onA: #0B0E18;
+  --sideB: #F0B100; --onB: #0B0E18; --sideBEdge: #F0B100;
+  --washA: rgba(47, 66, 127, 0.97); --washB: rgba(89, 66, 0, 0.97); --onWash: #F7F0F0;
+  --washLitA: rgba(140, 175, 255, 0.42); --washLitB: rgba(255, 191, 0, 0.42);
+  --washRingA: rgba(112, 158, 255, 0.15); --washRingB: rgba(240, 177, 0, 0.17);
+  --greyed: #1C2133; --onGreyed: #8089A3;
+  --glowA: #23306A; --glowB: #43310B;
+  --flame: #FF7A45; --ok: #5BBE8F; --danger: #F08A8A;
+  --picA: #1C2133; --picB: #232A3E; --picInk: #7C87A6;
+  --shadow: rgba(0, 0, 0, 0.6);
+  --barGlass: rgba(11, 14, 24, 0.82); --focusHalo: rgba(11, 14, 24, 0.9);
+  --ringA: rgba(112, 158, 255, 0.30); --ringB: rgba(240, 177, 0, 0.30);
+  --dangerTint: rgba(240, 138, 138, 0.10); --dangerTint2: rgba(240, 138, 138, 0.15);
+  --dangerRing: rgba(240, 138, 138, 0.25); --dangerEdge: rgba(240, 138, 138, 0.40);
+  --inkTint: rgba(247, 240, 240, 0.10);
+  --shimmer: rgba(247, 240, 240, 0.07);
+  --scrim: rgba(0, 0, 0, 0.60);
+  --argGlowA: rgba(112, 158, 255, 0.28); --argGlowB: rgba(240, 177, 0, 0.27);
+  --tintA: #1E2740; --tintB: #272218;
+  --cardTintA: #171C2E; --cardTintB: #1C1926;
+}

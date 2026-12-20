@@ -1,37 +1,35 @@
-import type { Side } from '@consensus/shared';
 import { LIMITS } from '@consensus/shared';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import {
-  Image,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  type TextInputKeyPressEvent,
-} from 'react-native';
+import { Image, Platform, View, type TextInputKeyPressEvent } from 'react-native';
 import { errorText } from '../../api/errors';
 import { uploadImage } from '../../api/uploads';
 import { useAuthState, useRequireAuth } from '../../auth';
 import type { PickedImage } from '../../media/prepareImage';
-import { ActionButton } from './ActionButton';
+import { ActButton } from '../../ui/ActButton';
+import { Button } from '../../ui/Button';
+import { TextArea } from '../../ui/TextArea';
+import { Txt } from '../../ui/Txt';
 
 type Props = {
   onSubmit: (body: string, imageKey?: string) => Promise<unknown>;
   placeholder?: string;
   submitLabel?: string;
-  /** Post button takes the viewer's side color. */
-  side?: Side;
+  /** The viewer's side, for "Posted as …" beside the button. */
+  postedAs?: string;
 };
 
 type WebKeyEvent = TextInputKeyPressEvent['nativeEvent'] & { ctrlKey?: boolean; metaKey?: boolean };
 
-/** Text + at most one image. Used for arguments and replies. */
-export function Composer({ onSubmit, placeholder = 'Make your case…', submitLabel = 'Post', side }: Props) {
+/** The page's own limit on how close to the character limit the counter appears. */
+const COUNTER_FROM = 0.9;
+
+/** Text and at most one image: an argument or a reply. */
+export function Composer({ onSubmit, placeholder = 'Make your case…', submitLabel = 'Post', postedAs }: Props) {
   const [body, setBody] = useState('');
   const [image, setImage] = useState<PickedImage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trimmed = body.trim();
   const { signedIn } = useAuthState();
@@ -71,47 +69,47 @@ export function Composer({ onSubmit, placeholder = 'Make your case…', submitLa
   };
 
   return (
-    <View className="gap-2 rounded-2xl border border-border bg-bg p-3">
-      <TextInput
+    <View className={`gap-2 rounded-[14px] border bg-card p-[14px] ${focused ? 'border-border' : 'border-line'}`}>
+      <TextArea
         value={body}
         onChangeText={setBody}
         // Signed out: tapping the box goes to sign-in (and comes back here).
         onFocus={() => {
+          setFocused(true);
           if (!signedIn) requireAuth();
         }}
+        onBlur={() => setFocused(false)}
         onKeyPress={onKeyPress}
         placeholder={placeholder}
-        multiline
+        accessibilityLabel={placeholder}
         maxLength={LIMITS.body}
-        className="min-h-20 text-base text-fg"
-        style={{ writingDirection: 'auto', textAlignVertical: 'top' }}
+        minHeight={66}
       />
-      {image && (
+      {image ? (
         <View className="flex-row items-center gap-2">
-          <Image source={{ uri: image.uri }} className="h-16 w-16 rounded-lg" accessibilityLabel="Selected image" />
-          <Pressable onPress={() => setImage(null)} accessibilityRole="button">
-            <Text className="text-sm text-danger">Remove image</Text>
-          </Pressable>
+          <Image source={{ uri: image.uri }} className="h-16 w-16 rounded-[10px]" accessibilityLabel="Selected image" />
+          <ActButton icon="close" label="Remove image" onPress={() => setImage(null)} />
         </View>
-      )}
-      {error && <Text className="text-sm text-danger">{error}</Text>}
-      <View className="flex-row items-center gap-3">
-        {!image && (
-          <Pressable onPress={() => requireAuth(() => void pickImage())} accessibilityRole="button">
-            <Text className="text-sm font-semibold text-primary">Add image</Text>
-          </Pressable>
-        )}
+      ) : null}
+      {error ? (
+        <Txt size={12} tone="danger" auto>
+          {error}
+        </Txt>
+      ) : null}
+      <View className="mt-2 flex-row flex-wrap items-center gap-2">
+        {!image ? <ActButton icon="image" label="Add image" onPress={() => requireAuth(() => void pickImage())} /> : null}
         <View className="flex-1" />
-        <Text className="text-xs text-muted">
-          {body.length}/{LIMITS.body}
-        </Text>
-        <ActionButton
-          label={submitLabel}
-          variant={side === 'A' ? 'sideA' : side === 'B' ? 'sideB' : 'primary'}
-          onPress={() => void submit()}
-          disabled={!trimmed}
-          loading={busy}
-        />
+        {body.length >= LIMITS.body * COUNTER_FROM ? (
+          <Txt size={11} tone="ink3" className="tabular-nums">
+            {body.length}/{LIMITS.body}
+          </Txt>
+        ) : null}
+        {postedAs ? (
+          <Txt size={11} tone="ink3" auto>
+            Posted as {postedAs}
+          </Txt>
+        ) : null}
+        <Button label={submitLabel} variant="solid" size="sm" className="h-[32px]" disabled={!trimmed} busy={busy} onPress={() => void submit()} />
       </View>
     </View>
   );

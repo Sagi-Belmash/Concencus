@@ -1,5 +1,7 @@
-import type { Badge } from '@consensus/shared';
-import { Text, View } from 'react-native';
+import { BADGES, type Badge } from '@consensus/shared';
+import { View } from 'react-native';
+import { Icon } from '../../ui/Icon';
+import { Txt } from '../../ui/Txt';
 
 const BADGE_LABEL: Record<Badge, string> = {
   open_mind: 'Open Mind',
@@ -13,15 +15,26 @@ const BADGE_HINT: Record<Badge, string> = {
   debate_starter: 'Started a debate with 50+ votes',
 };
 
+/** The three badges, earned or not: earned ones are filled, the rest wait outlined. */
 export function BadgeChips({ badges }: { badges: Badge[] }) {
-  if (badges.length === 0) return <Text className="text-sm text-muted">No badges yet.</Text>;
   return (
-    <View className="flex-row flex-wrap gap-2">
-      {badges.map((b) => (
-        <View key={b} className="rounded-full border border-primary px-3 py-1" accessibilityHint={BADGE_HINT[b]}>
-          <Text className="text-xs font-semibold text-primary">{BADGE_LABEL[b]}</Text>
-        </View>
-      ))}
+    <View className="mt-5 flex-row flex-wrap gap-2">
+      {BADGES.map((badge) => {
+        const earned = badges.includes(badge);
+        return (
+          <View
+            key={badge}
+            accessible
+            accessibilityLabel={`${BADGE_LABEL[badge]}: ${earned ? 'earned' : 'not earned yet'}. ${BADGE_HINT[badge]}`}
+            className={`h-[30px] flex-row items-center gap-[9px] rounded-[9px] px-[11px] ${earned ? 'bg-raised' : 'border border-line bg-transparent'}`}
+          >
+            <Icon name={earned ? 'check' : 'lock'} size={14} className={earned ? 'text-ok' : 'text-ink3'} />
+            <Txt size={12} tone={earned ? 'ink' : 'ink3'}>
+              {BADGE_LABEL[badge]}
+            </Txt>
+          </View>
+        );
+      })}
     </View>
   );
 }

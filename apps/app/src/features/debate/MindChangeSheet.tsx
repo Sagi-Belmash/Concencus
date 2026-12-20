@@ -1,81 +1,82 @@
 import type { Argument, DebateDetail } from '@consensus/shared';
 import { LIMITS } from '@consensus/shared';
 import { useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { newIdempotencyKey } from '../../api/client';
 import { errorText } from '../../api/errors';
 import { useMindChange } from '../../hooks/useMindChange';
-import { ActionButton } from './ActionButton';
-import { useMindChangeToast } from './mindChangeToastStore';
-import { SheetModal } from './SheetModal';
+import { Button } from '../../ui/Button';
+import { Sheet } from '../../ui/Sheet';
+import { TextArea } from '../../ui/TextArea';
+import { toast } from '../../ui/Toast';
+import { Txt } from '../../ui/Txt';
 
 type Props = { debate: DebateDetail; post: Argument; onClose: () => void };
 
+const HOUR_MS = 3_600_000;
+/** The quote is a reminder, not the argument: the card above has all of it. */
+const QUOTE_MAX = 190;
+
+/** "Move to X?": the one way a vote changes. Credits the argument that did it. */
 export function MindChangeSheet({ debate, post, onClose }: Props) {
   const mindChange = useMindChange(debate.id);
-  const showToast = useMindChangeToast((s) => s.show);
   const [note, setNote] = useState('');
   const keyRef = useRef(newIdempotencyKey());
   const to = post.authorSide;
   const label = to === 'A' ? debate.sideALabel : debate.sideBLabel;
   // Captured at open: the optimistic update sets a new cooldown while the request is in flight.
-  const [cooldownMs] = useState(() =>
-    debate.nextMindChangeAt ? new Date(debate.nextMindChangeAt).getTime() - Date.now() : 0,
-  );
+  const [cooldownMs] = useState(() => (debate.nextMindChangeAt ? new Date(debate.nextMindChangeAt).getTime() - Date.now() : 0));
   const onCooldown = cooldownMs > 0;
+  const quote = post.body.length > QUOTE_MAX ? `${post.body.slice(0, QUOTE_MAX - 1).trimEnd()}…` : post.body;
 
   const confirm = () =>
     mindChange.mutate(
       { post, note, idempotencyKey: keyRef.current },
       {
         onSuccess: () => {
-          showToast(debate.id, to, `You switched to ${label}. ${post.author.displayName} gets the credit.`);
+          toast(`You credited ${post.author.displayName} and moved to ${label}.`, to === 'A' ? 'sideA' : 'sideB');
           onClose();
         },
       },
     );
 
   return (
-    <SheetModal visible onClose={onClose}>
-      <Text className="text-xl font-bold text-fg" style={{ writingDirection: 'auto' }}>
-        Switch to {label}?
-      </Text>
-      <Text className="text-base text-muted" style={{ writingDirection: 'auto' }}>
-        {"You're crediting this argument by "}
-        {post.author.displayName}:
-      </Text>
-      <View className={`border-s-4 ps-3 ${to === 'A' ? 'border-sideA' : 'border-sideB'}`}>
-        <Text className="text-sm text-fg" numberOfLines={3} style={{ writingDirection: 'auto' }}>
-          {post.body}
-        </Text>
+    <Sheet open onClose={onClose} title={`Move to ${label}?`}>
+      <View className="mt-3 rounded-[12px] bg-raised p-[14px]">
+        <Txt size={13} tone="ink" auto>
+          {quote}
+        </Txt>
+        <Txt size={11} tone="ink3" auto className="mt-2">
+          {post.author.displayName}
+        </Txt>
       </View>
-      <TextInput
+      <Txt size={13} tone="ink2" auto className="mt-3 leading-5">
+        {post.author.displayName} gets the credit, the counter on this debate goes up by one, and you cannot change your
+        mind again here for 24 hours.
+      </Txt>
+      <TextArea
+        className="mt-3"
+        accessibilityLabel="Why it changed your mind (optional)"
+        placeholder="Why did it change your mind? (optional, private)"
         value={note}
         onChangeText={setNote}
         maxLength={LIMITS.note}
-        multiline
-        placeholder="What changed your mind? (optional)"
-        className="min-h-20 rounded-xl border border-border bg-surface p-3 text-fg"
-        style={{ writingDirection: 'auto', textAlignVertical: 'top' }}
+        minHeight={64}
       />
-      <Text className="-mt-2 text-xs text-muted">Private: only you can see your note.</Text>
-      {onCooldown && (
-        <Text className="text-sm text-danger">
-          You can change your mind once a day per debate. Try again in {Math.ceil(cooldownMs / 3_600_000)}h.
-        </Text>
-      )}
-      {mindChange.isError && <Text className="text-sm text-danger">{errorText(mindChange.error)}</Text>}
-      <View className="flex-row gap-3">
-        <ActionButton label="Cancel" variant="ghost" onPress={onClose} className="flex-1" />
-        <ActionButton
-          label="Change my mind"
-          variant={to === 'A' ? 'sideA' : 'sideB'}
-          onPress={confirm}
-          loading={mindChange.isPending}
-          disabled={onCooldown}
-          className="flex-1"
-        />
+      {onCooldown ? (
+        <Txt size={12} tone="danger" className="mt-2">
+          You can change your mind once a day per debate. Try again in {Math.ceil(cooldownMs / HOUR_MS)}h.
+        </Txt>
+      ) : null}
+      {mindChange.isError ? (
+        <Txt size={12} tone="danger" className="mt-2">
+          {errorText(mindChange.error)}
+        </Txt>
+      ) : null}
+      <View className="mt-5 flex-row flex-wrap justify-end gap-2">
+        <Button label="Cancel" variant="ghost" onPress={onClose} />
+        <Button label="Credit and move" variant="solid" size="lg" onPress={confirm} disabled={onCooldown} busy={mindChange.isPending} />
       </View>
-    </SheetModal>
+    </Sheet>
   );
 }
