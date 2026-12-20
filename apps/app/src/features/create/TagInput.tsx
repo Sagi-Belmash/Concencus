@@ -13,6 +13,7 @@ type Props = { value: string[]; onChange: (tags: string[]) => void; error?: stri
 export function TagInput({ value, onChange, error }: Props) {
   const [text, setText] = useState('');
   const [inputError, setInputError] = useState<string>();
+  const [focused, setFocused] = useState(false);
   const full = value.length >= MAX_TAGS_PER_DEBATE;
   const prefix = tagPrefix(text);
   const tags = useTags(prefix, !full);
@@ -53,7 +54,7 @@ export function TagInput({ value, onChange, error }: Props) {
       </Txt>
       <View
         className={`min-h-[40px] flex-row flex-wrap items-center gap-[6px] rounded-[10px] border bg-card px-3 py-[6px] ${
-          shownError ? 'border-danger' : 'border-border'
+          shownError ? 'border-danger' : focused ? 'border-sideA' : 'border-border'
         }`}
       >
         {value.map((t) => (
@@ -72,6 +73,8 @@ export function TagInput({ value, onChange, error }: Props) {
             submitBehavior="submit"
             placeholder={value.length ? 'Add another' : '#pizza #citylife'}
             placeholderTextColor={placeholderColor}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             autoCapitalize="none"
             autoCorrect={false}
             accessibilityLabel="Add hashtag"

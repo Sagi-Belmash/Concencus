@@ -57,6 +57,12 @@
         background: var(--line);
         border-radius: 5px;
       }
+      /* A field shows focus with its own border, in the side A colour. The
+         browser's ring on top of that is noise. */
+      input:focus,
+      textarea:focus {
+        outline: none;
+      }
     </style>
     <!--
       Puts the theme on <html> before anything paints, so the page never flashes the
