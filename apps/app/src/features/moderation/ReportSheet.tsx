@@ -1,68 +1,73 @@
-import { LIMITS, type ReportTargetType } from '@consensus/shared';
+import { type ReportTargetType } from '@consensus/shared';
 import { useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { useReport } from '../../hooks/useReport';
+import { Button } from '../../ui/Button';
+import { Sheet } from '../../ui/Sheet';
+import { Txt } from '../../ui/Txt';
 
-type Props = { visible: boolean; onClose: () => void; targetType: ReportTargetType; targetId: string };
+type Props = { open: boolean; onClose: () => void; targetType: ReportTargetType; targetId: string };
 
-export function ReportSheet({ visible, onClose, targetType, targetId }: Props) {
-  const [reason, setReason] = useState('');
+// The design's fixed reasons. A report still needs one, chosen here; the free-text note is not in the design.
+const REASONS = ['Abuse or harassment', 'Spam', 'Personal information', 'Off topic'] as const;
+
+/** Tell the moderators what is wrong with a post, a debate or a person. */
+export function ReportSheet({ open, onClose, targetType, targetId }: Props) {
+  // The reason on its way to the server, so a slow answer cannot send a second one.
+  const [pending, setPending] = useState<string | null>(null);
   const report = useReport();
 
   const close = () => {
-    setReason('');
+    setPending(null);
     report.reset();
     onClose();
   };
-  const submit = () => report.mutate({ targetType, targetId, reason: reason.trim() });
+  const send = (reason: string) => {
+    setPending(reason);
+    report.mutate({ targetType, targetId, reason }, { onSettled: () => setPending(null) });
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-      <Pressable className="flex-1 justify-end bg-fg/40 sm:items-center sm:justify-center" onPress={close}>
-        <Pressable className="w-full gap-3 rounded-t-3xl bg-bg p-5 sm:max-w-md sm:rounded-3xl" onPress={() => {}}>
-          {report.isSuccess ? (
-            <>
-              <Text className="text-lg font-semibold text-fg">Thanks, we&apos;ll review it.</Text>
-              <Text className="text-muted">Our moderators look at every report.</Text>
-              <Pressable onPress={close} className="self-end rounded-full bg-primary px-4 py-2">
-                <Text className="font-semibold text-onPrimary">Done</Text>
+    <Sheet open={open} onClose={close} title={report.isSuccess ? 'Thanks, we’ll review it.' : 'Report this'}>
+      {report.isSuccess ? (
+        <>
+          <Txt size={14} tone="ink2" className="mt-3 leading-[21px]">
+            Our moderators look at every report.
+          </Txt>
+          <View className="mt-5 flex-row justify-end">
+            <Button label="Done" variant="solid" onPress={close} />
+          </View>
+        </>
+      ) : (
+        <>
+          <Txt size={13} tone="ink2" className="mt-3 leading-[21px]">
+            A moderator reads every report. Nothing is hidden automatically.
+          </Txt>
+          <View className="mt-4 flex-col gap-2">
+            {REASONS.map((reason) => (
+              <Pressable
+                key={reason}
+                accessibilityRole="button"
+                accessibilityLabel={`Report: ${reason}`}
+                accessibilityState={{ busy: pending === reason || undefined, disabled: pending !== null || undefined }}
+                disabled={pending !== null}
+                onPress={() => send(reason)}
+                className="h-[38px] flex-row items-center rounded-[10px] border border-line bg-transparent px-[14px]"
+              >
+                <Txt size={13} tone="ink">
+                  {reason}
+                </Txt>
               </Pressable>
-            </>
-          ) : (
-            <>
-              <Text className="text-lg font-semibold text-fg">Report this {targetType}</Text>
-              <TextInput
-                className="min-h-24 rounded-xl border border-border bg-surface px-3 py-2 text-fg"
-                placeholder="What's wrong with it?"
-                value={reason}
-                onChangeText={setReason}
-                maxLength={LIMITS.reportReason}
-                multiline
-                textAlignVertical="top"
-                style={{ writingDirection: 'auto' }}
-                autoFocus
-              />
-              <Text className="text-end text-xs text-muted">
-                {reason.length}/{LIMITS.reportReason}
-              </Text>
-              {report.isError ? <Text className="text-sm text-danger">{errorText(report.error)}</Text> : null}
-              <View className="flex-row justify-end gap-2">
-                <Pressable onPress={close} className="rounded-full px-4 py-2">
-                  <Text className="font-semibold text-muted">Cancel</Text>
-                </Pressable>
-                <Pressable
-                  onPress={submit}
-                  disabled={!reason.trim() || report.isPending}
-                  className={`rounded-full bg-danger px-4 py-2 ${!reason.trim() ? 'opacity-50' : ''}`}
-                >
-                  <Text className="font-semibold text-onPrimary">{report.isPending ? 'Sending…' : 'Report'}</Text>
-                </Pressable>
-              </View>
-            </>
-          )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+            ))}
+          </View>
+          {report.isError ? (
+            <Txt size={12} tone="danger" auto className="mt-2">
+              {errorText(report.error)}
+            </Txt>
+          ) : null}
+        </>
+      )}
+    </Sheet>
   );
 }

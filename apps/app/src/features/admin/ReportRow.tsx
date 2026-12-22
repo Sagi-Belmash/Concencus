@@ -1,23 +1,22 @@
 import type { AdminReport, ModerationAction } from '@consensus/shared';
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { isApiError } from '../../api/client';
+import { Button } from '../../ui/Button';
+import { Field } from '../../ui/Field';
+import { Tag } from '../../ui/Tags';
+import { Txt } from '../../ui/Txt';
 import { ACTION_LABEL, actionsFor, isDestructive } from './adminRules';
 import { useAdminAction } from './useAdmin';
 
 /** Max reason length (LIMITS.reportReason). */
 const REASON_MAX = 500;
 
-function targetHref(r: AdminReport) {
-  if (r.targetType === 'debate') return `/d/${r.targetId}` as const;
-  if (r.targetType === 'user') return `/u/${r.targetPreview}` as const;
-  return null;
-}
-
 /** One reported target in the queue: preview, latest reason, and the actions that fit its state. */
 export function ReportRow({ report }: { report: AdminReport }) {
+  const router = useRouter();
   const [note, setNote] = useState('');
   const mutation = useAdminAction();
   const open = report.status === 'open';
@@ -34,57 +33,66 @@ export function ReportRow({ report }: { report: AdminReport }) {
     });
   };
 
-  const href = targetHref(report);
+  const href =
+    report.targetType === 'debate'
+      ? `/d/${report.targetId}`
+      : report.targetType === 'user'
+        ? `/u/${report.targetPreview}`
+        : null;
   const error = mutation.error ? (isApiError(mutation.error) ? mutation.error.message : errorText(mutation.error)) : null;
 
   return (
-    <View className="gap-2 rounded-xl border border-border bg-surface p-4">
+    <View className="flex-col gap-3 border-t border-line py-4 first:border-t-0 first:pt-1">
       <View className="flex-row flex-wrap items-center gap-2">
-        <Text className="text-xs font-semibold uppercase text-muted">{report.targetType}</Text>
-        <Text className="text-xs text-muted">· {report.targetStatus}</Text>
-        <Text className="text-xs font-semibold text-danger">
-          · {report.reportCount} report{report.reportCount === 1 ? '' : 's'}
-        </Text>
+        <Tag>{report.targetType}</Tag>
+        <Txt size={11} tone="ink3">
+          {report.targetStatus}
+        </Txt>
+        <Txt size={11} weight="semibold" tone="danger" className="tabular-nums">
+          · {report.reportCount} {report.reportCount === 1 ? 'report' : 'reports'}
+        </Txt>
+        {href ? (
+          <Pressable onPress={() => router.push(href)} accessibilityRole="link" className="ms-auto rounded-[9px] py-1 pe-3 ps-2">
+            <Txt size={12} tone="sideA">
+              Open
+            </Txt>
+          </Pressable>
+        ) : null}
       </View>
-      <Text className="text-base text-fg" style={{ writingDirection: 'auto' }} numberOfLines={4}>
+      <Txt size={14} tone="ink" auto numberOfLines={4} className="leading-5">
         {report.targetPreview}
-      </Text>
-      {href ? (
-        <Link href={href} className="text-sm text-primary">
-          Open
-        </Link>
-      ) : null}
-      <Text className="text-sm text-muted" style={{ writingDirection: 'auto' }}>
+      </Txt>
+      <Txt size={13} tone="ink2" auto className="leading-5">
         Latest reason ({report.reporter.displayName}): {report.reason}
-      </Text>
+      </Txt>
       {actions.length > 0 ? (
-        <>
-          <TextInput
+        <View className="flex-col gap-3">
+          <Field
+            label="Note for the log (optional)"
             value={note}
             onChangeText={setNote}
             maxLength={REASON_MAX}
-            placeholder="Note for the log (optional)"
-            className="rounded-lg border border-border bg-bg px-3 py-2 text-fg"
-            style={{ writingDirection: 'auto' }}
+            className="h-[36px]"
           />
           <View className="flex-row flex-wrap gap-2">
-            {actions.map((a) => (
-              <Pressable
-                key={a}
+            {actions.map((action) => (
+              <Button
+                key={action}
+                label={ACTION_LABEL[action]}
+                variant={isDestructive(action) ? 'danger' : 'outline'}
+                size="sm"
                 disabled={mutation.isPending}
-                onPress={() => run(a)}
-                accessibilityRole="button"
-                className={`rounded-full px-4 py-1.5 ${isDestructive(a) ? 'bg-danger' : 'border border-border'} ${mutation.isPending ? 'opacity-50' : ''}`}
-              >
-                <Text className={`text-sm font-semibold ${isDestructive(a) ? 'text-onPrimary' : 'text-fg'}`}>
-                  {ACTION_LABEL[a]}
-                </Text>
-              </Pressable>
+                onPress={() => run(action)}
+              />
             ))}
           </View>
-        </>
+        </View>
       ) : null}
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      {error ? (
+        <Txt size={12} tone="danger" auto>
+          {error}
+        </Txt>
+      ) : null}
     </View>
   );
 }

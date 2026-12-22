@@ -1,32 +1,46 @@
 import type { BlockedUser } from '@consensus/shared';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { useBlock } from '../../hooks/useBlock';
-import { Avatar } from '../profile/Avatar';
+import { Avatar } from '../../ui/Avatar';
+import { Button } from '../../ui/Button';
+import { Txt } from '../../ui/Txt';
 
+/** Settings: everyone this account has blocked, each with the way back. */
 export function BlockedUsersList({ users }: { users: BlockedUser[] }) {
   const block = useBlock();
-  if (users.length === 0) return <Text className="text-sm text-muted">You haven&apos;t blocked anyone.</Text>;
+  if (users.length === 0) {
+    return (
+      <Txt size={13} tone="ink3" className="mt-2.5">
+        You haven&apos;t blocked anyone.
+      </Txt>
+    );
+  }
   return (
-    <View className="gap-2">
+    <View className="mt-2.5">
       {users.map((u) => (
-        <View key={u.id} className="flex-row items-center gap-3 rounded-xl border border-border bg-bg p-3">
-          <Avatar name={u.displayName} url={u.avatarUrl} size={36} />
-          <View className="flex-1">
-            <Text className="font-medium text-fg" style={{ writingDirection: 'auto' }} numberOfLines={1}>
-              {u.displayName}
-            </Text>
-            <Text className="text-sm text-muted">@{u.username}</Text>
-          </View>
-          <Pressable
+        <View key={u.id} className="flex-row items-center gap-[10px] py-[10px]">
+          <Avatar url={u.avatarUrl} name={u.displayName} size={26} />
+          <Txt size={13} tone="ink" auto numberOfLines={1} className="min-w-0 flex-1">
+            {u.displayName}
+          </Txt>
+          <Button
+            label="Unblock"
+            variant="outline"
+            size="sm"
+            align="center"
             onPress={() => block.mutate({ user: u, blocked: false })}
-            className="rounded-full border border-border px-3 py-1.5"
-          >
-            <Text className="text-sm font-semibold text-fg">Unblock</Text>
-          </Pressable>
+          />
         </View>
       ))}
-      {block.isError ? <Text className="text-sm text-danger">{errorText(block.error)}</Text> : null}
+      <Txt size={12} tone="ink3" auto className="mt-1.5 leading-[18px]">
+        Blocked people cannot reply to you, and their posts are hidden from your reading.
+      </Txt>
+      {block.isError ? (
+        <Txt size={12} tone="danger" auto className="mt-2">
+          {errorText(block.error)}
+        </Txt>
+      ) : null}
     </View>
   );
 }

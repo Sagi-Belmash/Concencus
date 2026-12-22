@@ -1,30 +1,33 @@
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { LinkifiedText } from '../../components/LinkifiedText';
-import { Avatar } from './Avatar';
+import { Avatar } from '../../ui/Avatar';
+import { Txt } from '../../ui/Txt';
 
 type Props = {
   displayName: string;
-  username: string;
   avatarUrl: string | null;
   bio: string | null;
+  /** "March 2026". */
+  joined: string;
   actions?: ReactNode;
 };
 
-export function ProfileHeader({ displayName, username, avatarUrl, bio, actions }: Props) {
+/** Who this is: the picture, the name, what they say of themselves, and since when. */
+export function ProfileHeader({ displayName, avatarUrl, bio, joined, actions }: Props) {
   return (
-    <View className="gap-3">
-      <View className="flex-row items-center gap-4">
-        <Avatar name={displayName} url={avatarUrl} />
-        <View className="flex-1">
-          <Text className="text-xl font-bold text-fg" style={{ writingDirection: 'auto' }} numberOfLines={1}>
-            {displayName}
-          </Text>
-          <Text className="text-muted">@{username}</Text>
-        </View>
-        {actions}
+    <View className="flex-row flex-wrap items-start gap-[18px]">
+      <Avatar url={avatarUrl} name={displayName} size={64} />
+      <View className="min-w-0 flex-[1_1_240px]">
+        <Txt size={22} weight="semibold" tone="ink" auto numberOfLines={1} className="tracking-[-0.015em]">
+          {displayName}
+        </Txt>
+        {bio ? <LinkifiedText className="mt-[7px] max-w-[520px] text-14 leading-[22px] text-ink2">{bio}</LinkifiedText> : null}
+        <Txt size={11} tone="ink3" className="mt-[9px]">
+          Joined {joined}
+        </Txt>
       </View>
-      {bio ? <LinkifiedText className="text-fg">{bio}</LinkifiedText> : null}
+      {actions ? <View className="flex-row flex-wrap gap-2">{actions}</View> : null}
     </View>
   );
 }

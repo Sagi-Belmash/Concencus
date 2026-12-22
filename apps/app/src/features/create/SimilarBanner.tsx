@@ -1,27 +1,26 @@
 import type { SimilarDebate } from '@consensus/shared';
 import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Button } from '../../ui/Button';
+import { Txt } from '../../ui/Txt';
 
-type Props = { items: SimilarDebate[] };
-
-export function SimilarBanner({ items }: Props) {
+/** The question is already being asked: join that debate rather than start it over. */
+export function SimilarBanner({ items }: { items: SimilarDebate[] }) {
   const router = useRouter();
-  if (items.length === 0) return null;
+  const first = items[0];
+  if (!first) return null;
   return (
-    <View className="gap-2 rounded-xl border border-primary bg-surface p-3">
-      <Text className="text-sm font-semibold text-fg">Similar debate exists. Join that one instead?</Text>
-      {items.slice(0, 3).map((d) => (
-        <Pressable
-          key={d.id}
-          onPress={() => router.push(`/d/${d.id}`)}
-          accessibilityRole="link"
-          className="rounded-lg bg-bg px-3 py-2 active:bg-border"
-        >
-          <Text className="text-sm font-medium text-primary" style={{ writingDirection: 'auto' }}>
-            {d.title}
-          </Text>
-        </Pressable>
-      ))}
+    <View className="rounded-[12px] bg-raised p-[14px]">
+      <Txt size={13} weight="medium" tone="ink">
+        A debate like this is already open
+      </Txt>
+      {/* One row that never wraps: the match clips, the way out stays beside it. Only the button navigates. */}
+      <View className="mt-[10px] flex-row items-center gap-[10px]">
+        <Txt size={13} tone="ink2" auto numberOfLines={1} className="min-w-0 flex-1 leading-5">
+          {first.title} · {(first.counts.votesA + first.counts.votesB).toLocaleString()} votes
+        </Txt>
+        <Button label="Join that one" variant="outline" size="sm" onPress={() => router.push(`/d/${first.id}`)} />
+      </View>
     </View>
   );
 }

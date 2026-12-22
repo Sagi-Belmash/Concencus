@@ -1,5 +1,6 @@
 import type { DebateDetail, MindChangeResponse, Side, StanceResponse } from '@consensus/shared';
 import { MIND_CHANGE_COOLDOWN_MS, otherSide } from '@consensus/shared';
+import { recordVote } from '../lib/votes';
 import { api } from './client';
 import { USE_MOCKS } from './config';
 import { mockDb } from './mock/db';
@@ -23,6 +24,8 @@ function mockStance(debateId: string, side: Side): StanceResponse | null {
     votesB: d.counts.votesB + (side === 'B' ? 1 : 0),
   };
   mockDb.putDebate({ ...d, myStance: side, counts, labelsLocked: true });
+  // The server lists the vote under the viewer too; the feed reads the side from there.
+  mockDb.putMe(recordVote(mockDb.getMe(), d, side));
   return { debateId, myStance: side, counts };
 }
 
@@ -57,7 +60,7 @@ function mockMindChange(debateId: string, creditedArgumentId: string): MindChang
   const persuadedCount = post.persuadedCount + 1;
   mockDb.putPost({ ...post, persuadedCount, viewer: { ...post.viewer, credited: true } });
   const me = mockDb.getMe();
-  mockDb.putMe({ ...me, stats: { ...me.stats, mindsChanged: me.stats.mindsChanged + 1 } });
+  mockDb.putMe({ ...recordVote(me, d, to), stats: { ...me.stats, mindsChanged: me.stats.mindsChanged + 1 } });
   return {
     debateId,
     fromSide: from,

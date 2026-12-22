@@ -1,15 +1,18 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { createDebateFieldsSchema, LIMITS, type DebateDetail } from '@consensus/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import type { z } from 'zod';
 import { errorText } from '../../api/errors';
-import { SideBadge } from '../../components/SideBadge';
 import { useEditDebate } from '../../hooks/useEditDebate';
+import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Card';
+import { Field } from '../../ui/Field';
+import { SideTag } from '../../ui/Tags';
+import { Txt } from '../../ui/Txt';
 import { TagInput } from './TagInput';
-import { TextField } from './TextField';
 
 const editSchema = createDebateFieldsSchema.pick({ title: true, description: true, tags: true });
 type EditInput = z.input<typeof editSchema>;
@@ -25,6 +28,7 @@ function useMinutesLeft(until: string): number {
   return left;
 }
 
+/** The question and what it means, for the ten minutes they may still change. */
 export function EditDebateForm({ debate }: { debate: DebateDetail }) {
   const router = useRouter();
   const edit = useEditDebate(debate.id);
@@ -34,33 +38,37 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
     defaultValues: { title: debate.title, description: debate.description ?? '', tags: debate.tags },
   });
   const open = minutesLeft > 0;
+  // Cancel and save both land back on the debate, deep link or not.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace(`/d/${debate.id}`));
 
   const onSubmit = handleSubmit((v) => {
     edit.mutate(
       { title: v.title, description: v.description ? v.description : null, tags: v.tags },
-      { onSuccess: () => router.back() },
+      { onSuccess: goBack },
     );
   });
 
   return (
-    <View className="gap-5">
-      <Text className={`text-sm ${open ? 'text-muted' : 'font-semibold text-danger'}`}>
+    <Card radius={16} padding={20} className="flex-col gap-5">
+      <Txt size={13} tone={open ? 'ink2' : 'danger'} weight={open ? 'normal' : 'semibold'} auto className="leading-5">
         {open
           ? `You can edit the question and hashtags for ${minutesLeft} more ${minutesLeft === 1 ? 'minute' : 'minutes'}.`
-          : 'Debates can only be edited in the first 10 minutes.'}
-      </Text>
+          : 'Editable for ten minutes after you post it.'}
+      </Txt>
 
       <Controller
         control={control}
         name="title"
         render={({ field, fieldState }) => (
-          <TextField
-            label="Question"
+          <Field
+            label="The question"
             value={field.value}
             onChangeText={field.onChange}
+            ref={field.ref}
             onBlur={field.onBlur}
             maxLength={LIMITS.title}
             error={fieldState.error?.message}
+            editable={!open}
           />
         )}
       />
@@ -68,14 +76,16 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
         control={control}
         name="description"
         render={({ field, fieldState }) => (
-          <TextField
-            label="Context (optional)"
+          <Field
+            label="What you mean by it"
+            multiline
             value={field.value ?? ''}
             onChangeText={field.onChange}
+            ref={field.ref}
             onBlur={field.onBlur}
             maxLength={LIMITS.description}
-            multiline
             error={fieldState.error?.message}
+            editable={!open}
           />
         )}
       />
@@ -84,29 +94,38 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
         control={control}
         name="tags"
         render={({ field, fieldState }) => (
-          <TagInput value={field.value ?? []} onChange={field.onChange} error={fieldState.error?.message} />
+          <TagInput
+            value={field.value ?? []}
+            onChange={field.onChange}
+            error={fieldState.error?.message}
+            disabled={!open}
+          />
         )}
       />
 
-      <View className="gap-2">
-        <Text className="text-sm font-semibold text-fg">Sides</Text>
-        <View className="flex-row flex-wrap gap-2">
-          <SideBadge side="A" label={debate.sideALabel} />
-          <SideBadge side="B" label={debate.sideBLabel} />
+      <View className="flex-col gap-1.5">
+        <Txt size={13} weight="medium" tone="ink">
+          Sides
+        </Txt>
+        <View className="flex-row flex-wrap gap-1.5">
+          <SideTag side="A" label={debate.sideALabel} />
+          <SideTag side="B" label={debate.sideBLabel} />
         </View>
-        <Text className="text-xs text-muted">Side labels can't be changed here.</Text>
+        <Txt size={11} tone="ink3" className="leading-4">
+          Side labels can&apos;t be changed here.
+        </Txt>
       </View>
 
-      {edit.isError ? <Text className="text-sm text-danger">{errorText(edit.error)}</Text> : null}
+      {edit.isError ? (
+        <Txt size={12} tone="danger" auto>
+          {errorText(edit.error)}
+        </Txt>
+      ) : null}
 
-      <Pressable
-        onPress={() => void onSubmit()}
-        disabled={!open || edit.isPending}
-        accessibilityRole="button"
-        className={`items-center rounded-xl py-3 ${!open || edit.isPending ? 'bg-border' : 'bg-primary'}`}
-      >
-        {edit.isPending ? <ActivityIndicator /> : <Text className="text-base font-semibold text-onPrimary">Save</Text>}
-      </Pressable>
-    </View>
+      <View className="flex-row flex-wrap justify-end gap-2">
+        <Button label="Cancel" variant="ghost" onPress={goBack} />
+        <Button label="Save" variant="solid" size="lg" disabled={!open} busy={edit.isPending} onPress={() => void onSubmit()} />
+      </View>
+    </Card>
   );
 }
