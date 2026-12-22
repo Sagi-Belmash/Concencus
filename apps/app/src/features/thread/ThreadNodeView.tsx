@@ -22,8 +22,9 @@ export function ThreadNodeView({ node, debate, canReply, replyingTo, onReply }: 
   const replying = replyingTo === post.id;
 
   return (
-    <View className="flex-col gap-2">
-      <View className="gap-2 border-s-2 border-line py-[10px] ps-[14px]">
+    // The rows butt together: the rhythm comes from the row's own padding only.
+    <View className="flex-col">
+      <View className="border-s-2 border-line py-[10px] ps-[14px]">
         <ArgumentCard
           post={post}
           debate={debate}
@@ -31,10 +32,17 @@ export function ThreadNodeView({ node, debate, canReply, replyingTo, onReply }: 
           onReply={canReply && !replying ? () => onReply(post.id) : undefined}
         />
         {continues ? (
-          <ActButton icon="chevronRight" label="Continue this thread" onPress={() => router.push(`/d/${debate.id}/t/${post.id}`)} />
+          <ActButton
+            icon="chevronRight"
+            label="Continue this thread"
+            className="mt-[10px]"
+            onPress={() => router.push(`/d/${debate.id}/t/${post.id}`)}
+          />
         ) : null}
         {replying ? (
-          <ReplyComposer debateId={debate.id} parentId={post.id} parentName={post.author.displayName} onDone={() => onReply(null)} />
+          <View className="mt-2">
+            <ReplyComposer debateId={debate.id} parentId={post.id} parentName={post.author.displayName} onDone={() => onReply(null)} />
+          </View>
         ) : null}
       </View>
       {children.length > 0 ? (

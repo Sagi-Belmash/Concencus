@@ -10,6 +10,7 @@ interface WebOnlyStyle {
   boxShadow?: string;
   cursor?: string;
   scrollbarWidth?: string;
+  transition?: string;
 }
 
 /**
@@ -21,10 +22,10 @@ export function webStyle(style: WebOnlyStyle): ViewStyle | undefined {
   return Platform.OS === 'web' ? (style as unknown as ViewStyle) : undefined;
 }
 
-/** A card you have answered on glows in your side's colour: A from the far top corner, B from the near one. */
+/** A card you have answered on glows in your side's colour, from its far top corner. */
 export const cardGlowStyle = (side: Side) =>
   webStyle({
-    backgroundImage: `radial-gradient(135% 105% at ${side === 'A' ? '100%' : '0%'} 0%, var(--glow${side}) 0%, rgba(255, 255, 255, 0) 72%)`,
+    backgroundImage: `radial-gradient(135% 105% at 100% 0%, var(--glow${side}) 0%, rgba(255, 255, 255, 0) 72%)`,
   });
 
 /** An argument is marked by light, not a line: side A from the start corner, side B from the end. */
@@ -33,9 +34,20 @@ export const argGlowStyle = (side: Side) =>
     backgroundImage: `radial-gradient(145% 115% at ${side === 'A' ? '0%' : '100%'} 0%, var(--argGlow${side}) 0%, rgba(255, 255, 255, 0) 82%)`,
   });
 
-/** The header sits on top of the page rather than in it. */
-export const glassBarStyle = () =>
-  webStyle({ backgroundColor: 'var(--barGlass)', backdropFilter: 'saturate(180%) blur(14px)' });
+/** A reply under the featured debate: the same light as an argument, in a smaller block. */
+export const replyGlowStyle = (side: Side) =>
+  webStyle({
+    backgroundImage: `radial-gradient(155% 130% at ${side === 'A' ? '0%' : '100%'} 0%, var(--argGlow${side}) 0%, rgba(255, 255, 255, 0) 80%)`,
+  });
+
+/** An argument the reader credited keeps a quiet ring, in ink thinned over the page. */
+export const creditedRingStyle = () => webStyle({ boxShadow: '0 0 0 2px var(--inkTint)' });
+
+/** A chosen control gets the same thin ink shadow on the web; native has no colour for it. */
+export const pillShadowStyle = () => webStyle({ boxShadow: '0 1px 2px var(--inkTint)' });
+
+/** The composer, while it has the focus, wears a second hairline of the border colour. */
+export const focusRingStyle = (colour: string) => webStyle({ boxShadow: `0 0 0 1px ${colour}` });
 
 /** A side nobody has taken is its own colour thinned over the page, with a lit top edge. */
 export const tileGlassStyle = (side: Side) =>

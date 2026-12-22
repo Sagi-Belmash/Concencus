@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
 import { isApiError } from '../../../src/api/client';
 import { errorText } from '../../../src/api/errors';
 import { ArgumentsSection } from '../../../src/features/debate/ArgumentsSection';
@@ -48,16 +49,19 @@ export default function DebateScreen() {
         : null;
 
   return (
-    <Page width="debate">
+    // A finished debate is one of the app's 1140px pages; an open one keeps the 980px debate measure.
+    <Page width={closed ? 'page' : 'debate'}>
       <DebateHead debate={debate} />
-      <BackLink label="Back to feed" />
+      <View className="mb-3">
+        <BackLink label="Back to feed" />
+      </View>
       <DebateHeadCard debate={debate}>
         {open ? (
           <VoteBlock debate={debate} />
         ) : (
           <>
             <ResultBlock debate={debate} />
-            {closed && debate.result ? <MostPersuasive result={debate.result} /> : null}
+            {closed && debate.result ? <MostPersuasive debate={debate} /> : null}
           </>
         )}
       </DebateHeadCard>

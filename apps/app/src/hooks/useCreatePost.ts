@@ -13,7 +13,9 @@ export function useCreatePost(debateId: string, parentId?: string) {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: qk.argumentsAll(debateId) });
       void qc.invalidateQueries({ queryKey: qk.debate(debateId) });
-      void qc.invalidateQueries({ queryKey: ['replies'] });
+      void qc.invalidateQueries({ queryKey: qk.repliesAll });
+      // The feed says how many arguments a debate has, so it hears about the new one too.
+      void qc.invalidateQueries({ queryKey: qk.feedAll });
     },
   });
 }

@@ -1,6 +1,5 @@
 import { View } from 'react-native';
 import { useCreatePost } from '../../hooks/useCreatePost';
-import { toast } from '../../ui/Toast';
 import { IconButton } from '../../ui/IconButton';
 import { Txt } from '../../ui/Txt';
 import { Composer } from '../debate/Composer';
@@ -20,7 +19,6 @@ export function ReplyComposer({ debateId, parentId, parentName, onDone, placehol
   const create = useCreatePost(debateId, parentId);
   const submit = async (body: string, imageKey?: string) => {
     await create.mutateAsync({ body, imageKey });
-    toast('Reply posted.');
     onDone();
   };
 
@@ -34,7 +32,7 @@ export function ReplyComposer({ debateId, parentId, parentName, onDone, placehol
           <IconButton icon="close" label="Cancel reply" size={30} look="ghost" onPress={onDone} />
         </View>
       ) : null}
-      <Composer onSubmit={submit} placeholder={placeholder} submitLabel="Reply" />
+      <Composer onSubmit={submit} placeholder={placeholder} submitLabel="Reply" label="Your reply" minHeight={60} />
     </View>
   );
 }

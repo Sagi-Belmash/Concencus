@@ -1,19 +1,20 @@
 import type { DebateSummary } from '@consensus/shared';
-import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useFeed } from '../../hooks/useFeed';
 import { timeLeft } from '../../lib/format';
 import { Icon } from '../../ui/Icon';
 import { Txt } from '../../ui/Txt';
+import { RailCard } from './RailCard';
+import { RailItem } from './RailItem';
+import { RailPersuasive } from './RailPersuasive';
 
 const DAY_MS = 86_400_000;
 const SHOWN = 3;
-const votesOf = (d: DebateSummary) => d.counts.votesA + d.counts.votesB;
 
 /**
  * The boxes beside the featured debate, each answering a question the feed
- * itself raises: what is moving, what is about to end, what everyone weighed in
- * on. They read the first page of the main feed.
+ * itself raises: what is moving, what is about to end, what moved the most
+ * people. They read the first page of the main feed.
  */
 export function FeedRail({ onOpen }: { onOpen: (debate: DebateSummary) => void }) {
   const feed = useFeed('trending', null, null);
@@ -30,12 +31,13 @@ export function FeedRail({ onOpen }: { onOpen: (debate: DebateSummary) => void }
     .sort((x, y) => x.left - y.left)
     .slice(0, SHOWN)
     .map((entry) => entry.debate);
-  const mostVoted = debates.filter((d) => votesOf(d) > 0).sort((x, y) => votesOf(y) - votesOf(x)).slice(0, SHOWN);
+  // The debate to quote an argument from: the one whose room has moved the most.
+  const persuasive = fastest[0] ?? null;
 
-  if (fastest.length + closing.length + mostVoted.length === 0) return null;
+  if (fastest.length + closing.length === 0) return null;
 
   return (
-    <View className="min-w-0 flex-[1_1_320px] flex-row flex-wrap items-start gap-4">
+    <View className="min-w-0 flex-[1_1_320px] flex-row flex-wrap gap-4">
       {fastest.length > 0 ? (
         <RailCard title="Minds changing fastest">
           {fastest.map((d) => (
@@ -67,40 +69,7 @@ export function FeedRail({ onOpen }: { onOpen: (debate: DebateSummary) => void }
           ))}
         </RailCard>
       ) : null}
-      {mostVoted.length > 0 ? (
-        <RailCard title="Most votes">
-          {mostVoted.map((d) => (
-            <RailItem key={d.id} debate={d} onOpen={onOpen}>
-              <Txt size={11} tone="ink3" className="mt-1.5">
-                {votesOf(d).toLocaleString()} votes
-              </Txt>
-            </RailItem>
-          ))}
-        </RailCard>
-      ) : null}
+      {persuasive ? <RailPersuasive debate={persuasive} onOpen={onOpen} /> : null}
     </View>
-  );
-}
-
-function RailCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View className="min-w-0 flex-[1_1_258px] rounded-[14px] border border-line bg-card p-4">
-      <Txt size={13} weight="semibold" tone="ink" className="mb-[14px]">
-        {title}
-      </Txt>
-      <View className="gap-[14px]">{children}</View>
-    </View>
-  );
-}
-
-/** A debate's title, and a line under it saying why it is here. */
-function RailItem({ debate, onOpen, children }: { debate: DebateSummary; onOpen: (debate: DebateSummary) => void; children: ReactNode }) {
-  return (
-    <Pressable accessibilityRole="link" onPress={() => onOpen(debate)} className="flex-col">
-      <Txt size={13} tone="ink" className="leading-[18px]" auto>
-        {debate.title}
-      </Txt>
-      {children}
-    </Pressable>
   );
 }

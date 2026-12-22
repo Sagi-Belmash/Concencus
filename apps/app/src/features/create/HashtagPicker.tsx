@@ -19,7 +19,7 @@ export function HashtagPicker({ categories, value, onChange, error }: Props) {
 
   return (
     <View>
-      <Txt size={13} weight="medium" tone="ink" className="mb-1.5">
+      <Txt size={12} weight="medium" tone="ink2" className="mb-[7px]">
         Discussion
       </Txt>
       <View className="flex-row flex-wrap gap-1.5">
@@ -46,7 +46,7 @@ export function HashtagPicker({ categories, value, onChange, error }: Props) {
             onSubmitEditing={() => matches[0] && choose(matches[0])}
             autoCapitalize="none"
             autoCorrect={false}
-            className="h-[36px]"
+            height={36}
             error={error}
           />
         </View>

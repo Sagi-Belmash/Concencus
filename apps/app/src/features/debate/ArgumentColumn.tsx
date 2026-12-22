@@ -7,7 +7,6 @@ import { useCreatePost } from '../../hooks/useCreatePost';
 import { Button } from '../../ui/Button';
 import { Skeleton } from '../../ui/Feedback';
 import { SideTag } from '../../ui/Tags';
-import { toast } from '../../ui/Toast';
 import { Txt } from '../../ui/Txt';
 import { countLabel } from '../../lib/format';
 import { ArgumentCard } from './ArgumentCard';
@@ -25,11 +24,14 @@ export function ArgumentColumn({ debate, side, sort }: Props) {
   const label = side === 'A' ? debate.sideALabel : debate.sideBLabel;
   const canPost = debate.status === 'open' && debate.myStance === side;
   const listed = list.data?.pages.flatMap((p) => p.items) ?? [];
-  // The viewer's fresh posts score ~0 under "top", so pin them first or they look lost.
+  // Under "top" the viewer's fresh posts score ~0, so pin them first or they look lost.
   const [fresh, setFresh] = useState<{ post: Argument; at: number }[]>([]);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  // The "@author " a "Reply" button on a card with no replies dropped into the composer.
+  const [mention, setMention] = useState<{ text: string; at: number } | null>(null);
   // A full refetch (no further pages) that no longer has the post means the server dropped it, e.g. moderation.
-  const pinned = fresh
+  const pinSource = sort === 'top' ? fresh : [];
+  const pinned = pinSource
     .map((f) => ({ ...f, listed: listed.find((x) => x.id === f.post.id) }))
     .filter((f) => f.listed || list.hasNextPage || list.dataUpdatedAt <= f.at)
     .map((f) => f.listed ?? f.post);
@@ -46,19 +48,32 @@ export function ArgumentColumn({ debate, side, sort }: Props) {
     const created = await create.mutateAsync({ body, imageKey });
     setFresh((prev) => [{ post: created, at: Date.now() }, ...prev]);
     setHighlightId(created.id);
-    toast(`Posted to ${label}.`);
   };
+
+  // The prototype answers a lone card's Reply by filling the reader's own composer with "@author ".
+  const openReply = (name: string) => setMention({ text: `@${name} `, at: Date.now() });
 
   return (
     <View className="min-w-0 flex-1 flex-col gap-3">
       <View className="flex-row items-center gap-[9px] pb-0.5">
         <SideTag side={side} label={label} />
         <Txt size={12} tone="ink3" className="tabular-nums">
-          {countLabel(items.length, 'argument', 'arguments')}
+          {countLabel(debate.counts.argumentCount, 'argument', 'arguments')}
           {list.hasNextPage ? '+' : ''}
         </Txt>
       </View>
-      {canPost ? <Composer placeholder={`Make the case for ${label}`} postedAs={label} submitLabel="Post argument" onSubmit={post} /> : null}
+      {canPost ? (
+        <Composer
+          key={mention ? `mention-${mention.at}` : 'plain'}
+          initialBody={mention?.text}
+          autoFocus={!!mention}
+          placeholder={`Make the case for ${label}`}
+          label={`Your argument for ${label}`}
+          postedAs={label}
+          submitLabel="Post argument"
+          onSubmit={post}
+        />
+      ) : null}
       {list.isPending ? (
         <View className="flex-col gap-3">
           <Skeleton className="h-[132px] rounded-[14px]" />
@@ -77,7 +92,7 @@ export function ArgumentColumn({ debate, side, sort }: Props) {
       ) : null}
       {items.map((p) => (
         <View key={p.id} className={p.id === highlightId ? 'rounded-[14px] shadow-vote' : ''}>
-          <ArgumentCard post={p} debate={debate} />
+          <ArgumentCard post={p} debate={debate} onReplyToAuthor={canPost ? openReply : undefined} />
         </View>
       ))}
       {list.hasNextPage ? (

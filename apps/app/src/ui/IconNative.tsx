@@ -142,6 +142,10 @@ export function IconNative({ name, size = 16, className }: IconNativeProps) {
     case 'bolt':
       lines([[13, 3], [8, 13], [12, 13], [11, 21], [16, 11], [12, 11], [13, 5]]);
       break;
+    case 'flame':
+      // Straight segments stand in for the flame's curves.
+      lines([[12, 2], [9.4, 7.6], [6.4, 11.5], [6, 14], [6.6, 17.5], [9, 20.3], [12.4, 21], [16, 19.3], [18.6, 16.5], [19, 14.6], [17, 9.8], [16, 8.3], [14, 10.6], [12, 2]]);
+      break;
     case 'share':
       ring([8, 15], 3.6);
       ring([16, 9], 3.6);

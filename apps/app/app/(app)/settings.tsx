@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { errorText } from '../../src/api/errors';
 import { queryClient } from '../../src/api/queryClient';
-import { RequireAuth, useAuthState } from '../../src/auth';
+import { RequireAuth, useSignOut } from '../../src/auth';
 import { BlockedUsersList } from '../../src/features/settings/BlockedUsersList';
 import { DeleteAccountSection } from '../../src/features/settings/DeleteAccountSection';
 import { ExportDataButton } from '../../src/features/settings/ExportDataButton';
@@ -22,7 +22,7 @@ import { Switch } from '../../src/ui/Switch';
 import { Txt } from '../../src/ui/Txt';
 
 export default function SettingsScreen() {
-  const { signOut } = useAuthState();
+  const signOut = useSignOut();
   const [phase, setPhase] = useState<'idle' | 'signingOut' | 'done'>('idle');
   const [signOutError, setSignOutError] = useState<string | null>(null);
   // Signing out here must land on the feed, not trip RequireAuth's redirect to sign-in.
@@ -33,12 +33,12 @@ export default function SettingsScreen() {
     setPhase('signingOut');
     try {
       await signOut();
+      // The cache drops only once the session is truly gone; a failed sign-out must keep live data.
+      queryClient.clear();
       setPhase('done');
     } catch {
       setSignOutError("Couldn't sign you out. Check your connection and try again.");
       setPhase('idle');
-    } finally {
-      queryClient.clear();
     }
   };
   return (
@@ -68,7 +68,7 @@ function Settings({ onSignOut, signOutError }: { onSignOut: () => Promise<void>;
         <title>Settings · Consensus</title>
       </Head>
       <BackLink label="Back to your profile" fallback="/profile" />
-      <Txt size={24} weight="semibold" tone="ink" auto className="mb-5 tracking-[-0.02em]">
+      <Txt size={24} weight="semibold" tone="ink" heading={1} auto className="mb-5 tracking-[-0.02em]">
         Settings
       </Txt>
       <View className="flex-col gap-4">
@@ -91,7 +91,7 @@ function Settings({ onSignOut, signOutError }: { onSignOut: () => Promise<void>;
             </Txt>
           ) : null}
           <SettingRow label="Email" value={u.email} />
-          <SettingRow label="Username" value={u.username} last />
+          <SettingRow label="Username" value={u.username} />
         </SettingsCard>
 
         <SettingsCard title="Blocked people">

@@ -39,26 +39,19 @@ export function DeleteAccountSection({ onDeleted }: Props) {
           <Txt size={12} tone="ink2" auto className="mt-1.5 leading-[19px]">
             Type your username to confirm. Everything personal is purged within 30 days.
           </Txt>
-          <View className="mt-3 flex-row flex-wrap items-center gap-[10px]">
-            <View className="min-w-0 flex-[1_1_150px]">
-              <Field
-                label={me?.username ?? 'Username'}
-                value={typed}
-                onChangeText={setTyped}
-                className="h-[36px]"
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
+          {/* The field on its own line: fields are taller than buttons, and side by side the two heights showed. */}
+          <View className="mt-3">
+            <Field label={me?.username ?? 'Username'} value={typed} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} />
+          </View>
+          <View className="mt-3 flex-row justify-end gap-2">
             <Button
               label="Cancel"
-              className="h-[36px]"
               onPress={() => {
                 setConfirming(false);
                 setTyped('');
               }}
             />
-            <Button label="Delete" variant="danger" className="h-[36px]" disabled={!sure} busy={del.isPending} onPress={() => del.mutate()} />
+            <Button label="Delete" variant="danger" disabled={!sure} busy={del.isPending} onPress={() => del.mutate()} />
           </View>
         </View>
       ) : (

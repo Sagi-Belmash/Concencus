@@ -25,7 +25,7 @@ export function EmptyState({
         </Txt>
       ) : null}
       {actionLabel && onAction ? (
-        <Button label={actionLabel} variant="solid" onPress={onAction} className="mt-4" />
+        <Button label={actionLabel} variant="solid" align="center" onPress={onAction} className="mt-4" />
       ) : null}
     </View>
   );

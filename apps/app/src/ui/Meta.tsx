@@ -20,11 +20,12 @@ export function Meta({
 }) {
   const parts = items.filter((item) => !!item);
   return (
-    <View className={`flex-row flex-wrap items-center gap-1.5 ${className}`}>
+    <View className={`flex-row flex-wrap items-center gap-[7px] ${className}`}>
       {parts.map((part, i) => (
         <Fragment key={i}>
+          {/* A dot sits in the tone of its line, never louder than the facts it separates. */}
           {i > 0 ? (
-            <Txt size={size} tone="ink3">
+            <Txt size={size} tone={tone}>
               ·
             </Txt>
           ) : null}

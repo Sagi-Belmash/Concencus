@@ -29,7 +29,8 @@ export type IconName =
   | 'plus'
   | 'close'
   | 'edit'
-  | 'info';
+  | 'info'
+  | 'flame';
 
 export interface IconProps {
   name: IconName;
@@ -37,5 +38,7 @@ export interface IconProps {
   size?: number;
   /** Colour, as a text class: the icon is drawn in `currentColor`. */
   className?: string;
+  /** Painted in the current colour rather than outlined, for an icon that marks a choice. */
+  filled?: boolean;
   style?: StyleProp<ViewStyle>;
 }

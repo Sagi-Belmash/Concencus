@@ -1,56 +1,30 @@
-import { Link, usePathname, useRouter } from 'expo-router';
-import { Pressable, ScrollView, View } from 'react-native';
+import { usePathname, useRouter } from 'expo-router';
+import { ScrollView, View } from 'react-native';
 import { useAuthState } from '../auth';
 import { useCategories } from '../hooks/useCategories';
 import { useMe } from '../hooks/useMe';
 import { hashtag } from '../lib/hashtag';
 import { useFeedStore } from '../stores/feedStore';
-import { Icon, type IconName } from '../ui/Icon';
-import { Logo } from '../ui/Logo';
 import { Txt } from '../ui/Txt';
+import { NavRow } from './NavRow';
+import type { NavItem, NavKey } from './nav';
 
-export type NavKey = 'your-feed' | 'trending' | 'new' | `cat:${string}` | 'your-profile' | 'settings' | 'moderation' | 'sign-in';
-
-interface Item {
-  key: NavKey;
-  label: string;
-  icon?: IconName;
-  go: () => void;
-}
-
-/** Which menu row is the one you are on. */
+/** Which menu row is the one you are on. Screens the prototype's map does not name mark nothing. */
 export function useActiveNav(): NavKey | null {
   const pathname = usePathname();
   const category = useFeedStore((state) => state.category);
   const navPick = useFeedStore((state) => state.navPick);
-  if (pathname === '/profile') return 'your-profile';
-  if (pathname === '/settings') return 'settings';
-  if (pathname.startsWith('/admin')) return 'moderation';
   if (pathname === '/') {
     if (category) return `cat:${category}`;
     return navPick ?? 'your-feed';
   }
-  return 'your-feed';
-}
-
-function NavRow({ item, active, onNavigate }: { item: Item; active: boolean; onNavigate?: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={active ? `${item.label}, current page` : item.label}
-      accessibilityState={{ selected: active }}
-      onPress={() => {
-        item.go();
-        onNavigate?.();
-      }}
-      className={`h-[34px] flex-row items-center gap-[10px] rounded-[8px] px-[10px] ${active ? 'bg-raised' : 'bg-transparent'}`}
-    >
-      {item.icon ? <Icon name={item.icon} size={18} className="text-solid" /> : null}
-      <Txt size={13} weight={active ? 'medium' : 'normal'} tone="ink" numberOfLines={1}>
-        {item.label}
-      </Txt>
-    </Pressable>
-  );
+  // A debate and its arguments read as the feed; editing one is its own screen.
+  if (pathname.startsWith('/d/')) return pathname.endsWith('/edit') ? null : 'your-feed';
+  if (pathname === '/search') return 'your-feed';
+  if (pathname === '/profile' || pathname.startsWith('/u/')) return 'your-profile';
+  if (pathname === '/settings') return 'settings';
+  if (pathname.startsWith('/admin')) return 'moderation';
+  return null;
 }
 
 /**
@@ -70,23 +44,29 @@ export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
     setCategory(null);
     if (pick) setNavPick(pick);
     setSort(pick ?? 'trending');
-    router.push('/');
+    // navigate, not push: pressing the row you are on must not stack another feed.
+    router.navigate('/');
   };
 
-  const feed: Item[] = [
+  const feed: NavItem[] = [
     { key: 'your-feed', label: 'Your feed', icon: 'home', go: () => toFeed(null) },
     { key: 'trending', label: 'Trending', icon: 'trending', go: () => toFeed('trending') },
     { key: 'new', label: 'New', icon: 'clock', go: () => toFeed('new') },
   ];
-  const discussions: Item[] = categories.map((category) => ({
-    key: `cat:${category.slug}`,
-    label: hashtag(category.name),
-    go: () => {
-      setCategory(category.slug);
-      router.push('/');
-    },
-  }));
-  const you: Item[] = signedIn
+  const discussions: NavItem[] = [
+    ...categories.map((category): NavItem => ({
+      key: `cat:${category.slug}`,
+      label: hashtag(category.name),
+      go: () => {
+        setCategory(category.slug);
+        // navigate, not push: the topic and the feed are the one screen.
+        router.navigate('/');
+      },
+    })),
+    // The search screen lists every topic, so it stands in for the prototype's own topics page.
+    { key: 'browse-discussions', label: 'Browse all discussions', dim: true, go: () => router.push('/search') },
+  ];
+  const you: NavItem[] = signedIn
     ? [
         { key: 'your-profile', label: 'Your profile', icon: 'user', go: () => router.push('/profile') },
         { key: 'settings', label: 'Settings', icon: 'settings', go: () => router.push('/settings') },
@@ -94,7 +74,7 @@ export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
       ]
     : [{ key: 'sign-in', label: 'Sign in', icon: 'user', go: () => router.push('/sign-in') }];
 
-  const section = (label: string | null, items: Item[]) => (
+  const section = (label: string | null, items: NavItem[]) => (
     <View>
       {label ? (
         <Txt size={11} tone="ink3" className="mb-1.5 mt-5 px-[10px]">
@@ -115,16 +95,5 @@ export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
       {section('Your discussions', discussions)}
       {section('You', you)}
     </ScrollView>
-  );
-}
-
-/** The wordmark: back to the feed from anywhere. */
-export function LogoLink() {
-  return (
-    <Link href="/" asChild>
-      <Pressable accessibilityRole="link" accessibilityLabel="Consensus, back to the feed" className="flex-row items-center gap-[9px]">
-        <Logo height={23} />
-      </Pressable>
-    </Link>
   );
 }

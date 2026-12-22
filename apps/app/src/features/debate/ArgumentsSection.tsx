@@ -32,20 +32,24 @@ export function ArgumentsSection({ debate }: { debate: DebateDetail }) {
     prevStance.current = debate.myStance;
   }, [debate.myStance]);
 
-  if (mustVoteToRead(debate)) return <ArgumentGate argumentCount={debate.counts.argumentCount} />;
-
-  // A finished debate keeps its arguments on show, quietly.
+  // A finished debate keeps its arguments on show, quietly, and needs no sorting.
   const tone = debate.status === 'open' ? '' : ' opacity-70';
+
   return (
     <View className="mt-[26px]">
       <View className="mb-[14px] flex-row items-center gap-[10px]">
-        <Txt size={15} weight="semibold" tone="ink" className="tracking-[-0.01em]">
+        <Txt size={15} weight="semibold" tone="ink" heading={2}>
           Arguments
         </Txt>
         <View className="flex-1" />
-        <Segmented options={SORTS} value={sort} onChange={setSort} label="Sort arguments" />
+        {/* The sort keeps its place above the gate: the locked columns are blurred, the heading row is not. */}
+        {debate.status !== 'closed' ? (
+          <Segmented options={SORTS} value={sort} onChange={setSort} label="Sort arguments" variant="bare" />
+        ) : null}
       </View>
-      {wide ? (
+      {mustVoteToRead(debate) ? (
+        <ArgumentGate argumentCount={debate.counts.argumentCount} />
+      ) : wide ? (
         <View className={`flex-row items-start gap-4${tone}`}>
           <ArgumentColumn debate={debate} side="A" sort={sort} />
           <ArgumentColumn debate={debate} side="B" sort={sort} />

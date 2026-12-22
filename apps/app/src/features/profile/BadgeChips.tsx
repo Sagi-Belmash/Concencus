@@ -28,7 +28,8 @@ export function BadgeChips({ badges }: { badges: Badge[] }) {
             accessibilityLabel={`${BADGE_LABEL[badge]}: ${earned ? 'earned' : 'not earned yet'}. ${BADGE_HINT[badge]}`}
             className={`h-[30px] flex-row items-center gap-[9px] rounded-[9px] px-[11px] ${earned ? 'bg-raised' : 'border border-line bg-transparent'}`}
           >
-            <Icon name={earned ? 'check' : 'lock'} size={14} className={earned ? 'text-ok' : 'text-ink3'} />
+            {/* Unearned keeps the same tick, only greyed: what is missing is the colour, not the shape. */}
+            <Icon name="check" size={14} className={earned ? 'text-ok' : 'text-ink3'} />
             <Txt size={12} tone={earned ? 'ink' : 'ink3'}>
               {BADGE_LABEL[badge]}
             </Txt>

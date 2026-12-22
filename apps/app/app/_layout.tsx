@@ -7,7 +7,6 @@ import { MockViewerSync } from '../src/api/mock/MockViewerSync';
 import { queryClient } from '../src/api/queryClient';
 import { AuthProvider } from '../src/auth';
 import { ThemeProvider as AppThemeProvider, useScheme } from '../src/theme';
-import { ToastHost } from '../src/ui/Toast';
 
 // The app paints its own page colour under every screen, following the theme,
 // so the stack must let it through instead of its default grey.
@@ -20,7 +19,6 @@ function Root() {
       <View className="flex-1 flex-col bg-ground font-sans">
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Stack screenOptions={{ headerShown: false }} />
-        <ToastHost />
       </View>
     </ThemeProvider>
   );

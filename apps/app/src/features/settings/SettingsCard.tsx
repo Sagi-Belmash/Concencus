@@ -6,7 +6,7 @@ import { Txt } from '../../ui/Txt';
 export function SettingsCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="rounded-[16px] border border-line bg-card p-5">
-      <Txt size={15} weight="semibold" tone="ink" className="tracking-[-0.01em]">
+      <Txt size={15} weight="semibold" tone="ink" heading={2} className="tracking-[-0.01em]">
         {title}
       </Txt>
       {children}

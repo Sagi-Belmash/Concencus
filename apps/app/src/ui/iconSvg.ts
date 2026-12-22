@@ -50,17 +50,22 @@ const MARKS: Record<IconName, Mark[]> = {
   close: [path('M6 6l12 12'), path('M18 6L6 18')],
   edit: [path('M4 20h4L18.5 9.5a2.1 2.1 0 0 0 0-3l-1-1a2.1 2.1 0 0 0-3 0L4 16z')],
   info: [circle(12, 12, 9), path('M12 8v5'), path('M12 16.5v.01')],
+  // Filled in use: the mark on an argument that is still changing minds.
+  flame: [
+    path('M12 2c.6 3.5-1.4 5-3 6.6C7.1 10.4 6 12 6 14.3 6 18 8.9 21 12.4 21S19 18.3 19 14.6c0-2.6-1.3-4.6-3-6.3-.4 1.2-1.2 2-2 2.3.6-2.4.3-5.6-2-8.6z'),
+  ],
 };
 
 /** The icon as a real SVG element. Web only: native has no SVG, so it draws IconNative instead. */
-export function iconSvg(name: IconName, size: number): ReactElement {
+/** `filled` paints the shape in the current colour, for an icon that marks a choice: a bolt that was pressed, a debate that was saved. */
+export function iconSvg(name: IconName, size: number, filled = false): ReactElement {
   return createElement(
     'svg',
     {
       width: size,
       height: size,
       viewBox: '0 0 24 24',
-      fill: 'none',
+      fill: filled ? 'currentColor' : 'none',
       stroke: 'currentColor',
       strokeWidth: 1.5,
       strokeLinecap: 'round',

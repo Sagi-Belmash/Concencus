@@ -18,6 +18,7 @@ import { Button } from '../../../../../src/ui/Button';
 import { EmptyState } from '../../../../../src/ui/EmptyState';
 import { Loading } from '../../../../../src/ui/Feedback';
 import { Page } from '../../../../../src/ui/Page';
+import { PageTitle } from '../../../../../src/ui/PageTitle';
 import { Txt } from '../../../../../src/ui/Txt';
 
 /** A reply thread: the argument it hangs from, then the replies, three deep. */
@@ -40,7 +41,12 @@ export default function ThreadScreen() {
     setRefreshing(false);
   };
 
-  const back = <BackLink label="Back to the debate" fallback={`/d/${debateId}`} />;
+  // The design gives the back link room below it before the debate's title line.
+  const back = (
+    <View className="mb-3">
+      <BackLink label="Back to the debate" fallback={`/d/${debateId}`} />
+    </View>
+  );
 
   if (replies.isPending || debate.isPending) return <Loading />;
   const error = (!replies.data && replies.error) || (!debate.data && debate.error);
@@ -63,6 +69,7 @@ export default function ThreadScreen() {
 
   const heading = (
     <>
+      <PageTitle>Reply thread</PageTitle>
       {back}
       <Txt size={11} tone="ink3" auto numberOfLines={2} className="mb-[10px]">
         {d.title}
@@ -106,7 +113,7 @@ export default function ThreadScreen() {
       <ThreadRoot post={parent} debate={d} replyingTo={replyingTo} onReply={setReplyingTo} />
 
       <View className="mt-4 flex-row items-center gap-[10px]">
-        <Txt size={15} weight="semibold" tone="ink" className="tracking-[-0.01em]">
+        <Txt size={15} weight="semibold" tone="ink" heading={2} className="tracking-[-0.01em]">
           {replyTotal === 1 ? '1 reply' : `${replyTotal} replies`}
         </Txt>
         <View className="flex-1" />

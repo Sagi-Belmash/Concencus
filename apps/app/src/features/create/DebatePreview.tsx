@@ -2,22 +2,41 @@ import type { Category, DebateSummary } from '@consensus/shared';
 import { View } from 'react-native';
 import { tagChips } from '../../components/TagChip';
 import { hashtag } from '../../lib/hashtag';
-import { timeLeft } from '../../lib/format';
 import { Avatar } from '../../ui/Avatar';
 import { HoldTile } from '../../ui/HoldTile';
 import { Meta } from '../../ui/Meta';
 import { Txt } from '../../ui/Txt';
+import { useBreakpoints } from '../../ui/useBreakpoints';
 
-type Props = { debate: DebateSummary; category: Category | null };
+type Props = { debate: DebateSummary; category: Category | null; endsLabel?: string | null };
 
 /** "How it will look in the feed": the row this debate will be, drawn from what has been typed so far. */
-export function DebatePreview({ debate, category }: Props) {
+export function DebatePreview({ debate, category, endsLabel = null }: Props) {
+  // A feed row stacks under 700px, as in the feed itself.
+  const { compact } = useBreakpoints();
   return (
-    <View className="flex-row items-stretch gap-[22px] rounded-[16px] border border-line bg-card px-6 py-5" accessible={false}>
-      <View className="w-[43%] shrink-0 flex-col justify-between gap-3 py-0.5">
+    <View
+      className={`min-h-[150px] items-stretch rounded-[16px] border border-line bg-card px-6 py-5 ${
+        compact ? 'flex-col gap-[14px]' : 'flex-row gap-[22px]'
+      }`}
+      accessible={false}
+    >
+      <View
+        className={`flex-col justify-between gap-3 py-0.5 ${
+          compact ? 'min-w-0 flex-1' : 'w-[33%] min-w-0 shrink-0'
+        }`}
+      >
         <View className="gap-[7px]">
-          <Meta tone="ink3" items={[category ? hashtag(category.name) : 'No discussion yet', ...tagChips(debate.tags), 'now']} />
-          <Txt size={19} weight="semibold" tone="ink" auto className="leading-[25px] tracking-[-0.018em]">
+          <Meta
+            tone="ink3"
+            items={[
+              category ? hashtag(category.name) : 'No discussion yet',
+              ...tagChips(debate.tags),
+              // The length itself rides in the meta line; "now" only when there is none.
+              endsLabel ?? 'now',
+            ]}
+          />
+          <Txt size={23} weight="semibold" tone="ink" auto className="tracking-[-0.018em]">
             {debate.title}
           </Txt>
         </View>
@@ -26,12 +45,28 @@ export function DebatePreview({ debate, category }: Props) {
           <Txt size={11} tone="ink2" numberOfLines={1} auto>
             {debate.author.displayName}
           </Txt>
-          <Txt size={11} tone="ink3" numberOfLines={1}>
-            · {debate.mindsChanged} minds changed{timeLeft(debate.endsAt) ? ` · ${timeLeft(debate.endsAt)}` : ''}
+          <Txt size={11} tone="ink3">
+            ·
           </Txt>
+          <Txt size={11} tone="ink3" auto>
+            <Txt size={11} weight="semibold" tone="ink">
+              {debate.mindsChanged}
+            </Txt>{' '}
+            minds changed
+          </Txt>
+          {endsLabel ? (
+            <>
+              <Txt size={11} tone="ink3">
+                ·
+              </Txt>
+              <Txt size={11} tone="ink3">
+                {endsLabel}
+              </Txt>
+            </>
+          ) : null}
         </View>
       </View>
-      <View className="min-w-0 flex-1 flex-row gap-[10px] py-5">
+      <View className={`min-w-0 flex-1 flex-row gap-[10px] ${compact ? 'min-h-[128px]' : 'py-5'}`}>
         <HoldTile side="A" label={debate.sideALabel} pct={null} state="open" size="row" closed className="flex-1" />
         <HoldTile side="B" label={debate.sideBLabel} pct={null} state="open" size="row" closed className="flex-1" />
       </View>

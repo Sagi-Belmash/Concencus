@@ -38,9 +38,14 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
     defaultValues: { title: debate.title, description: debate.description ?? '', tags: debate.tags },
   });
   const open = minutesLeft > 0;
+  // Cancel and save both land back on the debate, deep link or not.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace(`/d/${debate.id}`));
 
   const onSubmit = handleSubmit((v) => {
-    edit.mutate({ title: v.title, description: v.description ? v.description : null, tags: v.tags }, { onSuccess: () => router.back() });
+    edit.mutate(
+      { title: v.title, description: v.description ? v.description : null, tags: v.tags },
+      { onSuccess: goBack },
+    );
   });
 
   return (
@@ -48,7 +53,7 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
       <Txt size={13} tone={open ? 'ink2' : 'danger'} weight={open ? 'normal' : 'semibold'} auto className="leading-5">
         {open
           ? `You can edit the question and hashtags for ${minutesLeft} more ${minutesLeft === 1 ? 'minute' : 'minutes'}.`
-          : 'Debates can only be edited in the first 10 minutes.'}
+          : 'Editable for ten minutes after you post it.'}
       </Txt>
 
       <Controller
@@ -63,6 +68,7 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
             onBlur={field.onBlur}
             maxLength={LIMITS.title}
             error={fieldState.error?.message}
+            editable={!open}
           />
         )}
       />
@@ -79,6 +85,7 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
             onBlur={field.onBlur}
             maxLength={LIMITS.description}
             error={fieldState.error?.message}
+            editable={!open}
           />
         )}
       />
@@ -87,7 +94,12 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
         control={control}
         name="tags"
         render={({ field, fieldState }) => (
-          <TagInput value={field.value ?? []} onChange={field.onChange} error={fieldState.error?.message} />
+          <TagInput
+            value={field.value ?? []}
+            onChange={field.onChange}
+            error={fieldState.error?.message}
+            disabled={!open}
+          />
         )}
       />
 
@@ -111,7 +123,7 @@ export function EditDebateForm({ debate }: { debate: DebateDetail }) {
       ) : null}
 
       <View className="flex-row flex-wrap justify-end gap-2">
-        <Button label="Cancel" variant="ghost" onPress={() => router.back()} />
+        <Button label="Cancel" variant="ghost" onPress={goBack} />
         <Button label="Save" variant="solid" size="lg" disabled={!open} busy={edit.isPending} onPress={() => void onSubmit()} />
       </View>
     </Card>

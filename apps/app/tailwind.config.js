@@ -35,7 +35,7 @@ module.exports = {
       debate: '980px',
       form: '720px',
       sheet: '440px',
-      search: '560px',
+      search: '1140px',
     },
 
     extend: {
@@ -119,7 +119,8 @@ module.exports = {
         pop: '0 12px 28px -14px rgba(11, 14, 24, 0.35)',
         vote: '0 14px 30px -16px rgba(11, 14, 24, 0.35)',
         menu: '0 24px 60px -30px rgba(11, 14, 24, 0.35)',
-        sheet: '0 30px 70px -30px rgba(11, 14, 24, 0.45)',
+        drawer: '0 24px 60px -24px rgba(11, 14, 24, 0.5)',
+        sheet: '0 30px 70px -30px rgba(11, 14, 24, 0.5)',
         card: '0 16px 34px -18px rgba(11, 14, 24, 0.28)',
         bloom: '0 10px 26px -8px rgba(11, 14, 24, 0.40)',
       },

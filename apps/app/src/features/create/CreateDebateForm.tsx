@@ -9,6 +9,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { errorText } from '../../api/errors';
 import { qk } from '../../api/queryKeys';
@@ -20,22 +21,25 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/EmptyState';
 import { Field } from '../../ui/Field';
+import { useBreakpoints } from '../../ui/useBreakpoints';
 import { Txt } from '../../ui/Txt';
-import { toast } from '../../ui/Toast';
 import { buildPreview } from './buildPreview';
 import { CreateRail } from './CreateRail';
+import { CreateSkeleton } from './CreateSkeleton';
 import { DailyLimitNote } from './DailyLimitNote';
 import { DebatePreview } from './DebatePreview';
 import { EndDatePicker } from './EndDatePicker';
 import { HashtagPicker } from './HashtagPicker';
 import { SimilarBanner } from './SimilarBanner';
 import { TagInput } from './TagInput';
+import { useEndsAt } from './useEndsAt';
 
 const DEFAULTS: CreateDebateInput = {
   title: '',
   description: '',
-  sideALabel: '',
-  sideBLabel: '',
+  // The prototype's own starters, so the preview reads like a posted debate from the first look.
+  sideALabel: 'Should be',
+  sideBLabel: 'Should not',
   categoryId: 0,
   endsIn: 'none',
   tags: [],
@@ -49,7 +53,8 @@ export function CreateDebateForm({ onInvalid }: Props) {
   const me = useQuery({ queryKey: qk.me, queryFn: getMe });
   const categories = useCategories();
   const create = useCreateDebate();
-  const { control, handleSubmit, formState } = useForm<CreateDebateInput, unknown, CreateDebateBody>({
+  const { wide } = useBreakpoints();
+  const { control, handleSubmit, setValue } = useForm<CreateDebateInput, unknown, CreateDebateBody>({
     resolver: zodResolver(createDebateBodySchema),
     defaultValues: DEFAULTS,
     shouldFocusError: true,
@@ -57,12 +62,21 @@ export function CreateDebateForm({ onInvalid }: Props) {
   const values = useWatch({ control });
   const similar = useSimilar(values.title ?? '');
   const createdToday = me.data?.debatesCreatedToday ?? 0;
+  // One moment per length choice: the "Closes" note, the preview and the form all say the same thing.
+  const endsAt = useEndsAt(values.endsIn ?? 'none');
+  // The topic is the form's select: the first one is chosen from the start, as in the prototype.
+  const firstCategory = categories.data?.[0];
+  useEffect(() => {
+    if (firstCategory && !values.categoryId) setValue('categoryId', firstCategory.id);
+  }, [firstCategory, values.categoryId, setValue]);
+
+  // BackLink's own fallback: Cancel works from a deep link too.
+  const cancel = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const onSubmit = handleSubmit(
     (body) => {
       create.mutate(body, {
         onSuccess: (d) => {
-          toast('Debate published. Side labels are locked from the first vote.');
           router.replace(`/d/${d.id}`);
         },
       });
@@ -73,6 +87,8 @@ export function CreateDebateForm({ onInvalid }: Props) {
     },
   );
 
+  // The limit is decided before the form mounts, so the gate never replaces a half-typed one.
+  if (me.isPending) return <CreateSkeleton />;
   if (createdToday >= DAILY_DEBATE_LIMIT) {
     return (
       <EmptyState
@@ -85,9 +101,9 @@ export function CreateDebateForm({ onInvalid }: Props) {
   }
 
   return (
-    <View className="flex-col gap-8">
-      <View className="flex-row flex-wrap items-start gap-5">
-        <View className="min-w-0 flex-[999_1_560px]">
+    <View className="flex-col gap-[26px]">
+      <View className={wide ? 'flex-row items-start gap-[22px]' : 'flex-col gap-[22px]'}>
+        <View className={wide ? 'min-w-0 max-w-form flex-1' : 'min-w-0'}>
           <Card radius={16} padding={20} className="flex-col gap-5">
             <Controller
               control={control}
@@ -126,8 +142,8 @@ export function CreateDebateForm({ onInvalid }: Props) {
               )}
             />
 
-            <View className="flex-col gap-1.5">
-              <View className="flex-row flex-wrap gap-4">
+            <View className="flex-col gap-2.5">
+              <View className="flex-row flex-wrap gap-[14px]">
                 {(['sideALabel', 'sideBLabel'] as const).map((name) => (
                   <View key={name} className="min-w-0 flex-[1_1_200px]">
                     <Controller
@@ -178,7 +194,9 @@ export function CreateDebateForm({ onInvalid }: Props) {
             <Controller
               control={control}
               name="endsIn"
-              render={({ field }) => <EndDatePicker value={field.value ?? 'none'} onChange={field.onChange} />}
+              render={({ field }) => (
+                <EndDatePicker value={field.value ?? 'none'} onChange={field.onChange} endsAt={endsAt} />
+              )}
             />
 
             <View>
@@ -187,14 +205,13 @@ export function CreateDebateForm({ onInvalid }: Props) {
                   {errorText(create.error)}
                 </Txt>
               ) : null}
-              <View className="flex-row flex-wrap items-center gap-3">
+              <View className="flex-row flex-wrap items-center gap-3 pt-1">
                 <DailyLimitNote createdToday={me.data?.debatesCreatedToday} />
                 <View className="flex-1" />
-                <Button label="Cancel" variant="outline" onPress={() => router.back()} />
+                <Button label="Cancel" variant="outline" onPress={cancel} />
                 <Button
-                  label={formState.isSubmitted && !formState.isValid ? 'Fix the fields above' : 'Publish debate'}
+                  label={create.isPending ? 'Publishing…' : 'Publish debate'}
                   variant="solid"
-                  size="lg"
                   busy={create.isPending}
                   onPress={() => void onSubmit()}
                 />
@@ -202,16 +219,17 @@ export function CreateDebateForm({ onInvalid }: Props) {
             </View>
           </Card>
         </View>
-        <CreateRail debatesLeft={DAILY_DEBATE_LIMIT - createdToday} />
+        <CreateRail debatesLeft={DAILY_DEBATE_LIMIT - createdToday} sticky={wide} />
       </View>
 
-      <View>
-        <Txt size={15} weight="semibold" tone="ink" auto className="mb-[14px] tracking-[-0.01em]">
+      <View className="max-w-form">
+        <Txt size={12} weight="medium" tone="ink2" className="mb-[10px]">
           How it will look in the feed
         </Txt>
         <DebatePreview
           debate={buildPreview(values, categories.data ?? [], me.data)}
           category={categories.data?.find((c) => c.id === values.categoryId) ?? null}
+          endsLabel={values.endsIn && values.endsIn !== 'none' ? values.endsIn : null}
         />
       </View>
     </View>

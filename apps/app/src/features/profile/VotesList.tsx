@@ -5,34 +5,35 @@ import { SideTag } from '../../ui/Tags';
 import { Txt } from '../../ui/Txt';
 
 type Props = {
-  /** The votes, or null when this person keeps them private. */
+  /** The votes, or null when they are kept off the profile. */
   votes: ProfileVote[] | null;
-  name: string;
-  /** Who else can see these. */
+  /** A small note above the rows, when the viewer needs one. */
   note?: string;
+  /** Stands in for the rows while they are hidden. */
+  privateNote: string;
 };
 
 /** The debates someone voted in, and the side they took. Or the line that says they would rather not say. */
-export function VotesList({ votes, name, note }: Props) {
+export function VotesList({ votes, note, privateNote }: Props) {
   const router = useRouter();
   return (
     <View className="mt-[26px]">
-      <Txt size={15} weight="semibold" tone="ink" className="tracking-[-0.01em]">
+      <Txt size={15} weight="semibold" tone="ink" heading={2} className="tracking-[-0.01em]">
         Votes
       </Txt>
       {votes === null ? (
-        <Txt size={13} tone="ink2" auto className="mt-1 leading-5">
-          {name} keeps their votes private.
+        <Txt size={13} tone="ink2" className="mt-2.5 leading-[21px]">
+          {privateNote}
         </Txt>
       ) : (
         <>
           {note ? (
-            <Txt size={12} tone="ink3" className="mb-1 mt-1">
+            <Txt size={12} tone="ink3" className="mb-1 mt-2.5">
               {note}
             </Txt>
           ) : null}
           {votes.length === 0 ? (
-            <Txt size={13} tone="ink3" className="py-3">
+            <Txt size={13} tone="ink3" className="mt-2.5 py-3">
               No votes yet.
             </Txt>
           ) : (

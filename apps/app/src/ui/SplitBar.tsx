@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { percentA } from '../lib/format';
-import { Icon } from './Icon';
-import { Txt } from './Txt';
 import { AnimatedView } from './animated';
 
 export type BarHeight = 6 | 9 | 10;
@@ -38,73 +36,18 @@ export function SplitBar({ votesA, votesB, height = 9, tone = 'solid', labels, c
     Animated.timing(share, { toValue: pct, duration: 420, easing: Easing.bezier(0.22, 0.9, 0.3, 1), useNativeDriver: false }).start();
   }, [pct, share]);
 
+  // Both parts grow by their share of the room that is left after the gap, as the prototype's
+  // flex-grow does, so a 100 / 0 split fills the row exactly and never runs past it.
+  const shareB = share.interpolate({ inputRange: [0, 100], outputRange: [100, 0] });
+
   return (
     <View className={`flex-row gap-[2px] ${className}`} accessibilityLabel={labels ? `${pct}% ${labels[0]}, ${100 - pct}% ${labels[1]}` : undefined}>
-      <AnimatedView className={BOX[height]} style={{ width: share.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }}>
+      <AnimatedView className={BOX[height]} style={{ flexGrow: share, flexBasis: 0 }}>
         <View className={`h-full w-full ${FILL[tone].a}`} />
       </AnimatedView>
-      <View className={`flex-1 ${BOX[height]} ${FILL[tone].b}`} />
-    </View>
-  );
-}
-
-const ROLL_MS = 560;
-
-/**
- * The number the product is about, so it moves rather than jumps: it rolls to
- * its new value and swells as it lands.
- */
-export function MindsCount({
-  value,
-  size = 28,
-  iconSize = 20,
-  label = 'minds changed',
-  labelTone = 'ink2',
-  className = '',
-}: {
-  value: number;
-  size?: 20 | 28 | 34;
-  iconSize?: 20 | 22;
-  label?: string | null;
-  labelTone?: 'ink' | 'ink2' | 'ink3';
-  className?: string;
-}) {
-  const prev = useRef(value);
-  const shown = useRef(new Animated.Value(value)).current;
-  const [display, setDisplay] = useState(value);
-  const bump = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    if (value === prev.current) return;
-    prev.current = value;
-    const listener = shown.addListener(({ value: frame }) => setDisplay(Math.round(frame)));
-    Animated.sequence([
-      Animated.timing(shown, { toValue: value, duration: ROLL_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-      // Land with a swell.
-      Animated.timing(bump, { toValue: 1.12, duration: 160, useNativeDriver: true }),
-      Animated.spring(bump, { toValue: 1, speed: 14, bounciness: 6, useNativeDriver: true }),
-    ]).start();
-    return () => {
-      shown.removeListener(listener);
-      shown.stopAnimation();
-      bump.stopAnimation();
-      bump.setValue(1);
-    };
-  }, [value, shown, bump]);
-
-  return (
-    <View className={`flex-row items-center gap-[10px] ${className}`} accessible={false}>
-      <Icon name="swap" size={iconSize} className="text-solid" />
-      <AnimatedView style={{ transform: [{ scale: bump }] }}>
-        <Txt size={size} weight="semibold" tone="ink" className="tracking-[-0.025em]" style={{ fontVariant: ['tabular-nums'] }}>
-          {display.toLocaleString()}
-        </Txt>
+      <AnimatedView className={BOX[height]} style={{ flexGrow: shareB, flexBasis: 0 }}>
+        <View className={`h-full w-full ${FILL[tone].b}`} />
       </AnimatedView>
-      {label ? (
-        <Txt size={13} tone={labelTone} numberOfLines={1}>
-          {label}
-        </Txt>
-      ) : null}
     </View>
   );
 }

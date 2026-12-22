@@ -18,6 +18,7 @@ import { Button } from '../../../src/ui/Button';
 import { EmptyState } from '../../../src/ui/EmptyState';
 import { Loading } from '../../../src/ui/Feedback';
 import { Page } from '../../../src/ui/Page';
+import { PageTitle } from '../../../src/ui/PageTitle';
 
 /** Someone's public profile: who they are, how they have done, and their votes if they show them. */
 export default function PublicProfileScreen() {
@@ -55,30 +56,25 @@ export default function PublicProfileScreen() {
       <Head>
         <title>{`${p.displayName} · Consensus`}</title>
       </Head>
+      <PageTitle>Profile</PageTitle>
       <BackLink />
       <View className="rounded-[16px] border border-line bg-card p-5">
         <ProfileHeader
           displayName={p.displayName}
-          username={p.username}
           avatarUrl={p.avatarUrl}
           bio={blocked ? null : p.bio}
           joined={monthYear(p.createdAt)}
           actions={
             isMe ? (
-              <Button label="Settings" variant="outline" icon="settings" onPress={() => router.push('/settings')} />
+              <Button label="Settings" variant="outline" onPress={() => router.push('/settings')} />
             ) : (
               <>
-                <Button
-                  label={blocked ? `Unblock ${p.displayName}` : 'Block'}
-                  variant={blocked ? 'outline' : 'danger'}
-                  busy={block.isPending}
-                  onPress={toggleBlock}
-                />
+                <Button label={blocked ? `Unblock ${p.displayName}` : 'Block'} variant="outline" busy={block.isPending} onPress={toggleBlock} />
                 <PostMenu
                   targetType="user"
                   targetId={p.id}
                   author={{ id: p.id, username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl }}
-                  trigger={(open) => <Button label="Report" variant="outline" icon="flag" onPress={open} />}
+                  trigger={(open) => <Button label="Report" variant="outline" onPress={open} />}
                 />
               </>
             )
@@ -93,7 +89,10 @@ export default function PublicProfileScreen() {
           You blocked {p.displayName}. You won&apos;t see their arguments or replies.
         </NoticeBar>
       ) : null}
-      <VotesList votes={blocked ? null : p.votes} name={p.displayName} note="Anyone can see these." />
+      <VotesList
+        votes={blocked ? null : p.votes}
+        privateNote={`${p.displayName} keeps their votes private. Only the totals on each debate are public.`}
+      />
     </Page>
   );
 }

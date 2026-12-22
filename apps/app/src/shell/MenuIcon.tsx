@@ -18,7 +18,7 @@ export function MenuIcon({ open }: { open: boolean }) {
   const turn = useRef(new Animated.Value(open ? 1 : 0)).current;
 
   useEffect(() => {
-    Animated.timing(turn, { toValue: open ? 1 : 0, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+    Animated.timing(turn, { toValue: open ? 1 : 0, duration: 260, easing: Easing.bezier(0.3, 1.1, 0.5, 1), useNativeDriver: false }).start();
   }, [open, turn]);
 
   // A bar turns about its near end, then slides a little past it so the cross sits centred.

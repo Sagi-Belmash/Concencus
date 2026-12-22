@@ -11,6 +11,8 @@ type FeedState = {
   /** Normalised hashtag (no `#`). Combines with category. */
   tag: string | null;
   setSort: (sort: FeedSort) => void;
+  /** A sort picked on the feed page itself. It also says which menu row, if any, that leaves marked. */
+  pickSort: (sort: FeedSort) => void;
   setCategory: (category: string | null) => void;
   setNavPick: (pick: NavPick | null) => void;
   setTag: (tag: string | null) => void;
@@ -24,6 +26,7 @@ export const useFeedStore = create<FeedState>((set) => ({
   navPick: null,
   tag: null,
   setSort: (sort) => set({ sort }),
+  pickSort: (sort) => set({ sort, navPick: sort === 'new' ? 'new' : null }),
   setCategory: (category) => set({ category, navPick: null }),
   setNavPick: (navPick) => set({ navPick }),
   setTag: (tag) => set({ tag }),

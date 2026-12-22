@@ -12,11 +12,13 @@ export interface FieldProps extends Omit<TextInputProps, 'style' | 'value' | 'on
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
-  /** A line under the field for somebody already typing. */
+  /** A line under the field for somebody already typing. It stays when there is an error too. */
   hint?: string;
   /** Shown in red under the field; the field's edge turns red too. */
   error?: string;
   multiline?: boolean;
+  /** Height in px of a one-line field. A size given through `className` would only fight the one the field sets itself. */
+  height?: number;
   keyboardType?: KeyboardTypeOptions;
   returnKeyType?: ReturnKeyTypeOptions;
   className?: string;
@@ -28,7 +30,7 @@ export interface FieldProps extends Omit<TextInputProps, 'style' | 'value' | 'on
  * floats up and shrinks, so the field is only ever as tall as one row.
  */
 export const Field = forwardRef<TextInputInstance, FieldProps>(function Field(
-  { label, value, onChangeText, placeholder, hint, error, multiline = false, className = '', ...rest },
+  { label, value, onChangeText, placeholder, hint, error, multiline = false, height, className = '', ...rest },
   ref,
 ) {
   const [focused, setFocused] = useState(false);
@@ -38,7 +40,7 @@ export const Field = forwardRef<TextInputInstance, FieldProps>(function Field(
   const placeholderColor = Platform.OS === 'web' ? 'var(--text3)' : nativeText3;
   // A multi-line field is tall from the start, so its label never rests inside it.
   const floated = multiline || focused || value.length > 0;
-  const restTop = multiline ? 0 : FIELD_HEIGHT / 2;
+  const restTop = multiline ? 0 : (height ?? FIELD_HEIGHT) / 2;
   const top = useRef(new Animated.Value(restTop)).current;
 
   useEffect(() => {
@@ -66,10 +68,8 @@ export const Field = forwardRef<TextInputInstance, FieldProps>(function Field(
         accessibilityLabel={label}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        className={`w-full rounded-[10px] border bg-card px-3 font-sans text-14 text-ink ${
-          multiline ? 'min-h-[96px] py-[10px]' : 'h-[40px]'
-        } ${edge} ${className}`}
-        style={{ writingDirection: 'auto' }}
+        className={`w-full rounded-[10px] border bg-card px-3 font-sans text-14 text-ink ${multiline ? 'min-h-[96px] py-[10px]' : ''} ${edge} ${className}`}
+        style={{ writingDirection: 'auto', height: multiline ? undefined : (height ?? FIELD_HEIGHT) }}
         {...rest}
       />
       <AnimatedView
@@ -90,7 +90,8 @@ export const Field = forwardRef<TextInputInstance, FieldProps>(function Field(
         <Txt size={12} tone="danger" className="mt-1.5">
           {error}
         </Txt>
-      ) : hint ? (
+      ) : null}
+      {hint ? (
         <Txt size={11} tone="ink3" className="mt-1.5 leading-4">
           {hint}
         </Txt>

@@ -7,10 +7,10 @@ import { useTags } from '../../hooks/useTags';
 import { addTags, hashtag, parseTag, splitTagInput, tagPrefix } from '../../lib/hashtag';
 import { Txt } from '../../ui/Txt';
 
-type Props = { value: string[]; onChange: (tags: string[]) => void; error?: string };
+type Props = { value: string[]; onChange: (tags: string[]) => void; error?: string; disabled?: boolean };
 
 /** Free hashtags: type `#word`, then Enter / space / comma adds a chip. Suggests existing tags. */
-export function TagInput({ value, onChange, error }: Props) {
+export function TagInput({ value, onChange, error, disabled = false }: Props) {
   const [text, setText] = useState('');
   const [inputError, setInputError] = useState<string>();
   const [focused, setFocused] = useState(false);
@@ -60,7 +60,7 @@ export function TagInput({ value, onChange, error }: Props) {
         {value.map((t) => (
           <TagChip key={t} tag={t} size="md" onRemove={() => remove(t)} />
         ))}
-        {full ? null : (
+        {full || disabled ? null : (
           <TextInput
             value={text}
             onChangeText={onChangeText}
@@ -83,7 +83,7 @@ export function TagInput({ value, onChange, error }: Props) {
           />
         )}
       </View>
-      {full ? null : (
+      {full || disabled ? null : (
         <View className="flex-row flex-wrap gap-[6px]">
           {offerNew ? (
             <Pressable

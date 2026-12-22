@@ -57,3 +57,9 @@ export function timeLeft(iso: string | null, now: number = Date.now()): string |
   const h = Math.ceil(ms / 3_600_000);
   return h < 48 ? `${h}h left` : `${Math.ceil(h / 24)}d left`;
 }
+
+/** "20m", "1h", "23h": a wait still ahead. Counted in minutes under an hour, so a short one is not rounded up to a whole one. */
+export function waitLabel(ms: number): string {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  return minutes < 60 ? `${minutes}m` : `${Math.ceil(minutes / 60)}h`;
+}

@@ -79,13 +79,16 @@ export interface TxtProps extends Omit<TextProps, 'style'> {
   weight?: Weight;
   /** Text a person wrote: let the platform pick the writing direction. */
   auto?: boolean;
+  /** A heading of that level, the way the design marks its titles with h1–h3. */
+  heading?: 1 | 2 | 3 | 4 | 5 | 6;
   className?: string;
   style?: StyleProp<TextStyle>;
 }
 
 /** The one way the app sets type. Native text has no inherited colour or size, so every piece states both. */
-export function Txt({ size = 13, tone = 'ink', weight, auto, className = '', style, ...rest }: TxtProps) {
+export function Txt({ size = 13, tone = 'ink', weight, auto, heading, className = '', style, ...rest }: TxtProps) {
   // The web gives every text its own default font, so the family cannot be left to the root.
   const classes = ['font-sans', SIZES[size], TONES[tone], weight ? WEIGHTS[weight] : '', className].filter(Boolean).join(' ');
-  return <Text className={classes} style={[auto ? { writingDirection: 'auto' } : null, style]} {...rest} />;
+  const mark = heading ? ({ accessibilityRole: 'header', 'aria-level': heading } as object) : {};
+  return <Text {...mark} className={classes} style={[auto ? { writingDirection: 'auto' } : null, style]} {...rest} />;
 }

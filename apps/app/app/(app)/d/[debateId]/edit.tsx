@@ -22,7 +22,9 @@ export default function EditDebateScreen() {
       <Head>
         <title>Edit debate · Consensus</title>
       </Head>
-      <BackLink label="Back to the debate" fallback={`/d/${debateId}`} />
+      <View className="mb-3">
+        <BackLink label="Back to the debate" fallback={`/d/${debateId}`} />
+      </View>
       <Txt size={24} weight="semibold" tone="ink" auto className="mb-5 tracking-[-0.02em]">
         Edit debate
       </Txt>

@@ -1,98 +1,125 @@
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import Head from 'expo-router/head';
 import { useRouter } from 'expo-router';
-import type { DebateSummary } from '@consensus/shared';
+import { errorText } from '../../src/api/errors';
+import { VoteConfirm } from '../../src/features/debate/VoteConfirm';
+import type { FeedConfirm } from '../../src/features/feed/useFeedVote';
+import { searchDebates, type SearchOrder } from '../../src/features/search/searchDebates';
+import { SearchResults } from '../../src/features/search/SearchResults';
 import { useFeed } from '../../src/hooks/useFeed';
-import { BackLink } from '../../src/ui/BackLink';
+import { useMyStances } from '../../src/hooks/useMyStances';
+import { useFeedStore } from '../../src/stores/feedStore';
 import { Button } from '../../src/ui/Button';
-import { Field } from '../../src/ui/Field';
-import { Loading } from '../../src/ui/Feedback';
-import { Meta } from '../../src/ui/Meta';
+import { EmptyState } from '../../src/ui/EmptyState';
+import { Loading } from '../../src/ui/Loading';
 import { Page } from '../../src/ui/Page';
-import { SplitBar } from '../../src/ui/SplitBar';
+import { SearchField } from '../../src/ui/SearchField';
+import { Segmented } from '../../src/ui/Segmented';
+import { PageTitle } from '../../src/ui/PageTitle';
 import { Txt } from '../../src/ui/Txt';
-import { hashtag } from '../../src/lib/hashtag';
 
-/** Search the debates already loaded in the feed, by question, side or discussion. */
+// Spelled out: Tailwind only builds the class names it can see in the source.
+const ORDER_OPTIONS: { key: SearchOrder; label: string }[] = [
+  { key: 'trending', label: 'Trending' },
+  { key: 'new', label: 'Newest' },
+  { key: 'minds', label: 'Most minds changed' },
+];
+
+/** Search the debates already loaded in the feed, by question, answer, tag or author. */
 export default function SearchScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const feed = useFeed('top', null, null);
+  // The search waits for the typing to settle before it runs.
+  const [debounced, setDebounced] = useState('');
+  const [order, setOrder] = useState<SearchOrder>('trending');
+  // One confirm sheet for the page: every row asks it.
+  const [confirm, setConfirm] = useState<FeedConfirm | null>(null);
+
+  useEffect(() => {
+    // Escape empties the box, and that search runs at once.
+    if (query === '') {
+      setDebounced('');
+      return;
+    }
+    const timer = setTimeout(() => setDebounced(query), 110);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // The feed's trending list is what the search looks through.
+  const feed = useFeed('trending', null, null);
   const debates = feed.data?.pages.flatMap((page) => page.items) ?? [];
-  const needle = query.trim().toLowerCase();
-  const results = needle
-    ? debates.filter((d) =>
-        [d.title, d.sideALabel, d.sideBLabel, d.category?.name].some((text) => text?.toLowerCase().includes(needle)),
-      )
-    : [];
+  const results = searchDebates(debates, debounced, order);
+  const stances = useMyStances();
+  const showTag = useFeedStore((state) => state.showTag);
+  // A hashtag tapped on a card narrows the feed; from here that means going back to it.
+  const onTagPress = (tag: string) => {
+    showTag(tag);
+    router.push('/');
+  };
+
+  const body = feed.isPending ? (
+    <Loading />
+  ) : feed.isError ? (
+    <EmptyState
+      title="Couldn't load debates"
+      body={errorText(feed.error)}
+      actionLabel="Try again"
+      onAction={() => void feed.refetch()}
+    />
+  ) : (
+    <>
+      {/* The count stays and the order control wraps, rather than the count being squeezed. */}
+      <View className="mb-[14px] mt-[18px] flex-row items-center gap-3">
+        <Txt size={15} weight="semibold" tone="ink" heading={2} className="shrink-0 tracking-[-0.01em]">
+          {results.length === 1 ? '1 debate' : `${results.length} debates`}
+        </Txt>
+        <View className="flex-1" />
+        <Segmented size="md" label="Order the results" options={ORDER_OPTIONS} value={order} onChange={setOrder} />
+      </View>
+      {results.length === 0 && debounced.trim() ? (
+        <EmptyState
+          title={`No debate matches “${debounced.trim()}”`}
+          body="Try fewer words, or start the debate yourself."
+          actionLabel="Start a debate"
+          onAction={() => router.push('/new')}
+        />
+      ) : (
+        <>
+          {results.length > 0 ? (
+            <SearchResults
+              results={results}
+              featuredId={debates[0]?.id ?? null}
+              stances={stances}
+              onTagPress={onTagPress}
+              askVote={setConfirm}
+            />
+          ) : null}
+          {results.length > 0 && feed.hasNextPage ? (
+            <Button
+              label="Search more debates"
+              variant="ghost"
+              size="sm"
+              className="mt-3"
+              busy={feed.isFetchingNextPage}
+              onPress={() => void feed.fetchNextPage()}
+            />
+          ) : null}
+        </>
+      )}
+    </>
+  );
 
   return (
     <Page width="search">
       <Head>
         <title>Search · Consensus</title>
       </Head>
-      <BackLink />
-      <Txt size={24} weight="semibold" tone="ink" auto className="mb-5 tracking-[-0.02em]">
-        Search debates
-      </Txt>
-      <Field
-        label="Search debates"
-        value={query}
-        onChangeText={setQuery}
-        autoFocus
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="search"
-      />
-      <View className="mt-6">
-        {needle === '' ? (
-          <Txt size={13} tone="ink3" auto className="leading-5">
-            Search the question, either side, or the discussion it sits in.
-          </Txt>
-        ) : feed.isPending ? (
-          <Loading />
-        ) : results.length === 0 ? (
-          <Txt size={13} tone="ink3" auto className="leading-5">
-            No debates match “{query.trim()}”.
-          </Txt>
-        ) : (
-          <View className="flex-col">
-            {results.map((debate) => (
-              <SearchRow key={debate.id} debate={debate} onOpen={() => router.push(`/d/${debate.id}`)} />
-            ))}
-            {feed.hasNextPage ? (
-              <Button
-                label="Search more debates"
-                variant="ghost"
-                size="sm"
-                className="mt-3"
-                busy={feed.isFetchingNextPage}
-                onPress={() => void feed.fetchNextPage()}
-              />
-            ) : null}
-          </View>
-        )}
-      </View>
+      {/* The search box is the page's face, so the title reads to screen readers only. */}
+      <PageTitle>Search debates</PageTitle>
+      <SearchField value={query} onChangeText={setQuery} label="Search debates" autoFocus />
+      {body}
+      {confirm ? <VoteConfirm {...confirm} /> : null}
     </Page>
-  );
-}
-
-function SearchRow({ debate, onOpen }: { debate: DebateSummary; onOpen: () => void }) {
-  const votes = debate.counts.votesA + debate.counts.votesB;
-  return (
-    <Pressable onPress={onOpen} accessibilityRole="link" className="flex-row items-center gap-3 border-b border-line py-3">
-      <View className="min-w-0 flex-1 flex-col gap-1">
-        <Txt size={14} weight="medium" tone="ink" auto numberOfLines={2}>
-          {debate.title}
-        </Txt>
-        <Meta
-          items={[debate.category && hashtag(debate.category.name), `${debate.sideALabel} / ${debate.sideBLabel}`, `${votes.toLocaleString()} votes`]}
-        />
-      </View>
-      <View className="w-[150px] shrink-0">
-        <SplitBar votesA={debate.counts.votesA} votesB={debate.counts.votesB} height={6} tone="wash" />
-      </View>
-    </Pressable>
   );
 }

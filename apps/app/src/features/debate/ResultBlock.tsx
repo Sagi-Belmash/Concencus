@@ -1,18 +1,30 @@
 import type { DebateDetail, Side } from '@consensus/shared';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { MindsCount, SplitBar } from '../../ui/SplitBar';
+import { percentA, waitLabel } from '../../lib/format';
+import { MindsCount } from '../../ui/MindsCount';
+import { SplitBar } from '../../ui/SplitBar';
 import { Txt } from '../../ui/Txt';
-import { percentA } from '../../lib/format';
-
-const HOUR_MS = 3_600_000;
 
 /** Where everyone stands: the split, the counts either way, and the minds changed. */
 export function ResultBlock({ debate, myStance = null }: { debate: DebateDetail; myStance?: Side | null }) {
   const { votesA, votesB, changesToA, changesToB } = debate.counts;
   const pctA = percentA(votesA, votesB);
   const label = (side: Side) => (side === 'A' ? debate.sideALabel : debate.sideBLabel);
-  const waitMs = debate.nextMindChangeAt ? new Date(debate.nextMindChangeAt).getTime() - Date.now() : 0;
-  const cooldown = waitMs > 0 ? ` You can change your mind again in ${Math.ceil(waitMs / HOUR_MS)}h.` : '';
+  // The cooldown counts down on screen, so the wait cannot sit stale; a minute is fine while it is measured in hours.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!debate.nextMindChangeAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, [debate.nextMindChangeAt]);
+  const waitMs = debate.nextMindChangeAt ? new Date(debate.nextMindChangeAt).getTime() - now : 0;
+  // A fresh move says so in its own sentence instead of tacking a wait onto the standing one.
+  const stance = myStance
+    ? waitMs > 0
+      ? `You moved to ${label(myStance)} just now. You can change your mind again in ${waitLabel(waitMs)}.`
+      : `You are on ${label(myStance)}. The only way to switch is an argument that changes your mind — credit the one that does it.`
+    : null;
 
   return (
     <View className="mt-[22px] flex-row flex-wrap items-center gap-7">
@@ -46,10 +58,9 @@ export function ResultBlock({ debate, myStance = null }: { debate: DebateDetail;
           {changesToA.toLocaleString()} moved to {debate.sideALabel} · {changesToB.toLocaleString()} the other way
         </Txt>
       </View>
-      {myStance ? (
+      {stance ? (
         <Txt size={12} tone="ink2" auto className="flex-[1_1_100%] border-t border-line pt-[14px] leading-[18px]">
-          You are on {label(myStance)}. The only way to switch is an argument that changes your mind — credit the one that
-          does it.{cooldown}
+          {stance}
         </Txt>
       ) : null}
     </View>

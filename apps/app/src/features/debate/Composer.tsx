@@ -11,13 +11,22 @@ import { ActButton } from '../../ui/ActButton';
 import { Button } from '../../ui/Button';
 import { TextArea } from '../../ui/TextArea';
 import { Txt } from '../../ui/Txt';
+import { focusRingStyle } from '../../ui/webStyles';
 
 type Props = {
   onSubmit: (body: string, imageKey?: string) => Promise<unknown>;
   placeholder?: string;
+  /** Read out by screen readers; distinct from the placeholder the eye sees. */
+  label?: string;
   submitLabel?: string;
   /** The viewer's side, for "Posted as …" beside the button. */
   postedAs?: string;
+  /** Writing area height: 66 for an argument, 60 for a reply. */
+  minHeight?: number;
+  /** Text in the box at birth, e.g. the "@author " a Reply button dropped in. */
+  initialBody?: string;
+  /** Put the caret in the box as soon as it appears, with an @mention prefill. */
+  autoFocus?: boolean;
 };
 
 type WebKeyEvent = TextInputKeyPressEvent['nativeEvent'] & { ctrlKey?: boolean; metaKey?: boolean };
@@ -39,8 +48,8 @@ function guessType(asset: ImagePicker.ImagePickerAsset): ImageContentType | null
 }
 
 /** Text and at most one image: an argument or a reply. */
-export function Composer({ onSubmit, placeholder = 'Make the case…', submitLabel = 'Post', postedAs }: Props) {
-  const [body, setBody] = useState('');
+export function Composer({ onSubmit, placeholder = 'Make the case…', label, submitLabel = 'Post', postedAs, minHeight = 66, initialBody, autoFocus }: Props) {
+  const [body, setBody] = useState(initialBody ?? '');
   const [image, setImage] = useState<PickedImage | null>(null);
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -50,15 +59,20 @@ export function Composer({ onSubmit, placeholder = 'Make the case…', submitLab
   const requireAuth = useRequireAuth();
 
   const pickImage = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    const asset = res.canceled ? undefined : res.assets[0];
-    if (!asset) return;
-    if (!guessType(asset)) {
-      setError('Images must be JPEG, PNG or WebP.');
-      return;
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      const asset = res.canceled ? undefined : res.assets[0];
+      if (!asset) return;
+      if (!guessType(asset)) {
+        setError('Images must be JPEG, PNG or WebP.');
+        return;
+      }
+      setError(null);
+      setImage({ uri: asset.uri, width: asset.width, height: asset.height });
+    } catch {
+      // The library did not open: no permission for it, or the picker failed.
+      setError('Your photos could not be opened. Check that the app may reach them, then try again.');
     }
-    setError(null);
-    setImage({ uri: asset.uri, width: asset.width, height: asset.height });
   };
 
   const submit = async () => {
@@ -87,7 +101,11 @@ export function Composer({ onSubmit, placeholder = 'Make the case…', submitLab
   };
 
   return (
-    <View className={`gap-2 rounded-[14px] border bg-card p-[14px] ${focused ? 'border-border' : 'border-line'}`}>
+    // Focused, the box wears a second hairline of the border colour.
+    <View
+      className={`gap-2 rounded-[14px] border bg-card p-[14px] ${focused ? 'border-border' : 'border-line'}`}
+      style={focused ? focusRingStyle('var(--border)') : undefined}
+    >
       <TextArea
         value={body}
         onChangeText={setBody}
@@ -99,9 +117,10 @@ export function Composer({ onSubmit, placeholder = 'Make the case…', submitLab
         onBlur={() => setFocused(false)}
         onKeyPress={onKeyPress}
         placeholder={placeholder}
-        accessibilityLabel={placeholder}
+        accessibilityLabel={label ?? placeholder}
         maxLength={LIMITS.body}
-        minHeight={66}
+        minHeight={minHeight}
+        autoFocus={autoFocus}
       />
       {image ? (
         <View className="flex-row items-center gap-2">

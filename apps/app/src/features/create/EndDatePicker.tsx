@@ -1,9 +1,9 @@
 import { END_OPTIONS, type EndOption } from '@consensus/shared';
-import { Pressable, View } from 'react-native';
-import { endsAtFor } from '../../lib/endDate';
+import { View } from 'react-native';
+import { Button } from '../../ui/Button';
 import { Txt } from '../../ui/Txt';
 
-type Props = { value: EndOption; onChange: (value: EndOption) => void };
+type Props = { value: EndOption; onChange: (value: EndOption) => void; endsAt: Date | null };
 
 // Spelled out: Tailwind only builds the class names it can see in the source.
 const LABEL: Record<EndOption, string> = { none: 'No end date', '1d': '1 day', '3d': '3 days', '7d': '7 days', '30d': '30 days' };
@@ -11,30 +11,23 @@ const LABEL: Record<EndOption, string> = { none: 'No end date', '1d': '1 day', '
 const when = (d: Date) => d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** "How long it runs": the five lengths a debate can be. */
-export function EndDatePicker({ value, onChange }: Props) {
-  // Read every render: the form stays mounted and the server measures endsIn from submit time.
-  const endsAt = endsAtFor(value, new Date());
-
+export function EndDatePicker({ value, onChange, endsAt }: Props) {
   return (
     <View>
-      <Txt size={13} weight="medium" tone="ink" className="mb-1.5">
+      <Txt size={12} weight="medium" tone="ink2" className="mb-[7px]">
         How long it runs
       </Txt>
-      <View className="flex-row flex-wrap gap-1.5" accessibilityRole="radiogroup" accessibilityLabel="How long it runs">
+      <View className="flex-row flex-wrap gap-2">
         {END_OPTIONS.map((option) => {
           const on = option === value;
           return (
-            <Pressable
+            <Button
               key={option}
-              onPress={() => onChange(option)}
-              accessibilityRole="radio"
+              label={LABEL[option]}
+              variant={on ? 'solid' : 'outline'}
               accessibilityState={{ selected: on }}
-              className={`h-[30px] flex-row items-center rounded-[9px] px-3 ${on ? 'bg-solid' : 'border border-border bg-transparent'}`}
-            >
-              <Txt size={12} weight="medium" tone={on ? 'onA' : 'ink2'}>
-                {LABEL[option]}
-              </Txt>
-            </Pressable>
+              onPress={() => onChange(option)}
+            />
           );
         })}
       </View>

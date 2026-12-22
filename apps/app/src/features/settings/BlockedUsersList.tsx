@@ -24,7 +24,13 @@ export function BlockedUsersList({ users }: { users: BlockedUser[] }) {
           <Txt size={13} tone="ink" auto numberOfLines={1} className="min-w-0 flex-1">
             {u.displayName}
           </Txt>
-          <Button label="Unblock" variant="outline" size="sm" onPress={() => block.mutate({ user: u, blocked: false })} />
+          <Button
+            label="Unblock"
+            variant="outline"
+            size="sm"
+            align="center"
+            onPress={() => block.mutate({ user: u, blocked: false })}
+          />
         </View>
       ))}
       <Txt size={12} tone="ink3" auto className="mt-1.5 leading-[18px]">

@@ -57,13 +57,149 @@
         background: var(--line);
         border-radius: 5px;
       }
-      /* A field shows focus with its own border, in the side A colour. The
-         browser's ring on top of that is noise. */
-      input:focus,
-      textarea:focus {
+      /* Focus. Reached with the keyboard, anything on the page shows the design's
+         own ring: a thin ink line just outside it, on a 4px halo of the page's
+         colour so it reads on any fill. Reached with a pointer, a field shows
+         focus with its own edge instead, and the browser's ring on top of that
+         is noise. --solid and --focusHalo are tokens from global.css. */
+      html[data-input='keyboard'] :focus {
+        outline: 2px solid var(--solid);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 4px var(--focusHalo);
+      }
+      html[data-input='keyboard'] input:focus,
+      html[data-input='keyboard'] textarea:focus {
+        box-shadow: none;
+      }
+      html:not([data-input='keyboard']) input:focus,
+      html:not([data-input='keyboard']) textarea:focus {
         outline: none;
       }
+      /* The search box is a field with its lens inside it, so the ring goes round the box, not round the text within. */
+      html[data-input='keyboard'] .searchbox:focus-within {
+        outline: 2px solid var(--solid);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 4px var(--focusHalo);
+      }
+      html[data-input='keyboard'] .searchbox input:focus {
+        outline: none;
+        box-shadow: none;
+      }
+      /* A control answers the finger: it dips while pressed and springs back
+         (280ms, the design's snappy curve). Anything that animates a transform
+         of its own inline (the answer tiles, a sliding drawer) is left alone, and
+         so are the full-page "Close" scrims, which would pull in from every edge. */
+      [role='button']:not([style*='transform']):not([aria-label='Close']):not([aria-label='Close the menu']),
+      [role='link']:not([style*='transform']) {
+        transition: transform 280ms cubic-bezier(0.34, 1.26, 0.64, 1);
+      }
+      [role='button']:active:not([style*='transform']):not([aria-label='Close']):not([aria-label='Close the menu']) {
+        transform: scale(0.97);
+      }
+      [role='link']:active:not([style*='transform']) {
+        transform: scale(0.994);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        [role='button']:not([style*='transform']),
+        [role='link']:not([style*='transform']) {
+          transition: none;
+        }
+        [role='button']:active,
+        [role='link']:active {
+          transform: none;
+        }
+        .shimmer::after {
+          animation: none;
+        }
+      }
+      /* For the keyboard: a link that jumps past the menu to the page itself. It
+         stays out of sight until it has focus. */
+      .skip {
+        position: fixed;
+        inset-inline-start: -9999px;
+        top: 0;
+        z-index: 99;
+        background: var(--solid);
+        color: var(--onA);
+        padding: 10px 16px;
+        border-radius: 0 0 10px 0;
+        font: 13px Inter, system-ui, sans-serif;
+        text-decoration: none;
+      }
+      .skip:focus {
+        inset-inline-start: 0;
+      }
+      #main:focus {
+        outline: none;
+        box-shadow: none;
+      }
+      /* A loading block answers with a band of light sweeping across it (1.4s,
+         the design's own pace), over the raised colour it is drawn in.
+         --shimmer is a token from global.css; the rule is here because native
+         has no such animation to share a name with. */
+      .shimmer {
+        position: relative;
+        overflow: hidden;
+      }
+      .shimmer::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
+        animation: skSweep 1.4s linear infinite;
+      }
+      @keyframes skSweep {
+        to {
+          transform: translateX(100%);
+        }
+      }
     </style>
+    <!--
+      Enter opens a link, but the browser only does that for real anchors. The app's
+      links are ordinary elements carrying a link's role, and react-native-web leaves
+      the key to the browser, so without this they could not be opened from the keyboard.
+      The listener runs on the way down (before the app's own, which stops the key) and
+      only for the link that itself has the focus: a button inside a card must keep its
+      own Enter.
+    -->
+    <script>
+      document.addEventListener(
+        'keydown',
+        function (e) {
+          if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+          var link = e.target && e.target.closest ? e.target.closest('[role="link"]') : null;
+          if (!link || link !== document.activeElement) return;
+          if (link.tagName === 'A') return;
+          link.click();
+        },
+        true,
+      );
+    </script>
+    <!--
+      Marks <html> while the last thing that moved was the Tab key, so the focus
+      ring above is shown to the keyboard and not to the mouse. Any press of a
+      pointer takes the mark off again.
+    -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        document.addEventListener(
+          'keydown',
+          function (e) {
+            if (e.key === 'Tab') root.dataset.input = 'keyboard';
+          },
+          true,
+        );
+        document.addEventListener(
+          'pointerdown',
+          function () {
+            delete root.dataset.input;
+          },
+          true,
+        );
+      })();
+    </script>
     <!--
       Puts the theme on <html> before anything paints, so the page never flashes the
       other one while the app loads. The storage key is the one src/theme/themeStore
@@ -91,6 +227,17 @@
 
   <body>
     <noscript> You need to enable JavaScript to run this app. </noscript>
+    <!-- For the keyboard: jumps to the page itself (id="main", set by the app's shell). -->
+    <a class="skip" href="#main" id="skip-link">Skip to the debates</a>
+    <script>
+      // The app routes by path, so the link must not change the address: it only moves the focus.
+      document.getElementById('skip-link').addEventListener('click', function (e) {
+        var main = document.getElementById('main');
+        if (!main) return;
+        e.preventDefault();
+        main.focus();
+      });
+    </script>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
   </body>

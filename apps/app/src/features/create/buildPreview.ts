@@ -6,7 +6,7 @@ export function buildPreview(v: Partial<CreateDebateInput>, categories: Category
   const endMs = END_OPTION_MS[v.endsIn ?? 'none'];
   return {
     id: 'preview',
-    title: v.title?.trim() || 'Your question goes here',
+    title: v.title?.trim() || 'Your question appears here',
     sideALabel: v.sideALabel?.trim() || 'Side A',
     sideBLabel: v.sideBLabel?.trim() || 'Side B',
     category: categories.find((c) => c.id === v.categoryId) ?? null,
