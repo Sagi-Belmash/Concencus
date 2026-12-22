@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, type GestureResponderEvent } from 'react-native';
 import { motion } from '@consensus/ui';
 
-/** How long a fired tile keeps its fill while the vote is on its way, before giving up. */
+/** How long a fired tile keeps its fill when no answer comes back, before giving up. */
 const CAST_GRACE_MS = 1200;
 /** The fill's curve over the hold: quick off the mark, then steady, so the tile answers the finger at once. */
 export const HOLD = Easing.bezier(0.3, 0.58, 0.45, 1);
@@ -64,6 +64,22 @@ export function useHoldPress({ disabled, box, onCast, onConfirm }: HoldPressOpti
     [progress],
   );
 
+  // The tile has its answer, from this hold or from another way in: the fill has nothing left to
+  // wait for. It goes at once, as it does in the design, and what is underneath — the side taken,
+  // with its share — shows from that moment. Only a vote that never lands is left to the timer.
+  useEffect(
+    () => {
+      if (!disabled) return;
+      press.current = 'idle';
+      progress.stopAnimation();
+      progress.setValue(0);
+      if (grace.current) clearTimeout(grace.current);
+      setFiring(false);
+      setHolding(false);
+    },
+    [disabled, progress],
+  );
+
   const begin = (event: GestureResponderEvent) => {
     // One hold at a time: a second finger neither restarts nor joins it.
     if (press.current === 'holding') return;
@@ -92,7 +108,7 @@ export function useHoldPress({ disabled, box, onCast, onConfirm }: HoldPressOpti
         answer('cast');
         setFiring(true);
         onCast?.();
-        // The vote is on its way. Keep the fill; if nothing comes back, let it go.
+        // The vote is on its way. Should nothing come back, let the fill go; an answer ends it sooner (above).
         grace.current = setTimeout(() => {
           setFiring(false);
           setHolding(false);

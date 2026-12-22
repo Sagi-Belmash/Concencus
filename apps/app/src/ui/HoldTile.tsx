@@ -213,7 +213,8 @@ export function HoldTile({
       ]}
     >
       {content(false)}
-      {holding ? (
+      {/* The fill goes in the same moment the answer shows beneath it, not a frame later. */}
+      {holding && !settled ? (
         <AnimatedView
           pointerEvents="none"
           className={`absolute items-center justify-center overflow-hidden ${FULL[side]}`}
