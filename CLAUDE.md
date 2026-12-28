@@ -132,7 +132,7 @@ Write requests carry header `Idempotency-Key` (vote, mind change); API ignores r
 | GET | `/categories` | list | public |
 | GET | `/og/debates/:id.png` | share image | public |
 | GET/POST | `/admin/reports`, `/admin/actions` | queue, hide/restore, lock, suspend | moderator |
-| GET | `/health` | for the pinger | public |
+| GET | `/health` | health check (Render, pinger) | public |
 
 Error codes: `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `NO_STANCE`, `ALREADY_VOTED`, `COOLDOWN_ACTIVE`, `ALREADY_CREDITED`, `CANNOT_CREDIT_OWN`, `WRONG_SIDE_CREDIT`, `DEBATE_CLOSED`, `DEBATE_LOCKED`, `EDIT_WINDOW_PASSED`, `DAILY_LIMIT`, `RATE_LIMITED`, `BLOCKED`.
 
@@ -178,7 +178,7 @@ Each person runs their agents in separate git worktrees/branches and is the inte
 - **B3 Threads + profile**: reply thread screen (3 levels + continue thread), profile + public profile (stats, badges, votes if shown), settings (show votes, blocked users, export, delete account), report/block menus on every post.
 
 ### Dev 3 — Platform + trust (owns root config, `apps/api/src/plugins`, `src/jobs`, `src/realtime`, `apps/app/app/sign-in.tsx`, `apps/app/app/admin/`, `apps/app/src/auth/`, routes `uploads`, `reports`, `admin`, `me/export`, `DELETE /me`)
-- **C1 Scaffold + infra**: monorepo, pnpm workspaces, docker compose, scripts (§5), Fastify bootstrap, error plugin, `/health`, CI (typecheck/lint/test), deploy: Render (API), Neon, Render Key Value, Vercel (web), env vars, cron pinger. Scaffold pushed by **T+0:20**.
+- **C1 Scaffold + infra**: monorepo, pnpm workspaces, docker compose, scripts (§5), Fastify bootstrap, error plugin, `/health`, CI (typecheck/lint/test), deploy: Render (API), Neon, Render Key Value, Vercel (web), env vars, cron pinger (off: scheduled runs disabled, see `.github/workflows/pinger.yml` for why; run it by hand to wake the API before a demo). Scaffold pushed by **T+0:20**.
 - **C2 Auth + accounts**: Clerk in app (sign-in screen, token on every request, route guards) and API (JWT verify plugin, user upsert on first request), rate-limit plugin (Redis), idempotency plugin, account delete + export + purge job.
 - **C3 Realtime + jobs**: WebSocket server + Redis pub/sub + `useRealtime` hook + polling fallback, BullMQ setup, jobs: trending score (5 min), close debates at `ends_at`, nightly count reconciliation, vote-burst anomaly flag.
 - **C4 Trust + media**: uploads (R2 presign, image resize client util `src/media/`), reports (automated moderation cut for the hackathon), blocks endpoints, admin console (web-only: report queue, hide/restore, lock debate, suspend user).
@@ -199,7 +199,7 @@ Each person runs their agents in separate git worktrees/branches and is the inte
 | T+3:00–4:30 | Wire live updates, auth everywhere, swap in designer components, images, moderation |
 | **T+4:30** | **Gate 3: feature freeze.** Bugs, seed data, polish only |
 | T+4:30–5:30 | Everyone tests the golden path on phones + web. Fix |
-| T+5:30–6:00 | Final deploy, pinger on, rehearse demo, record a backup video |
+| T+5:30–6:00 | Final deploy, wake the API (run Pinger by hand), rehearse demo, record a backup video |
 
 ## 11. Definition of done (every agent, every task)
 
