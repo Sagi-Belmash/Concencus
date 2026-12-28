@@ -1,22 +1,36 @@
 name: Pinger
-# Keeps the free Render API awake (it sleeps after 15 min idle) and Neon warm.
+# DISABLED (Dec 2026): the schedule is commented out; it only runs from "Run workflow".
+#
+# Why it was disabled:
+# - Render's free web service sleeps after 15 min idle. Waking it takes ~30-60 s, and
+#   while it wakes Render's edge sometimes answers instant 502s for minutes. Twice on
+#   Dec 27 it never woke the app at all: nothing reached our code, no Render event or
+#   incident. We can't fix that from our side, so the job kept failing red.
+# - GitHub throttles scheduled runs: '*/10' actually ran every 4-7 hours, so it never
+#   kept the service warm anyway.
+# - Keeping it warm for real (an outside pinger every 10 min) isn't free-tier safe. The
+#   API runs BullMQ jobs every 1-5 min (src/jobs/registry.ts), which keep Neon from
+#   scaling to zero: 0.25 CU x 24/7 is ~186 CU-hours, past Neon Free's 100 per month,
+#   so the database would be suspended mid-month. Render's 750 free hours fit, barely.
+#
+# To use it again (e.g. around a demo): uncomment the schedule, or run it by hand.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
+  # schedule:
+  #   - cron: '*/10 * * * *'
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       # A cold Render instance either holds the request while it boots or answers 502
-      # straight away for a while, so retry for a few minutes before calling it down.
+      # straight away for a while, so retry for about 3 minutes (the slowest wake seen took ~2.5).
       - name: Ping /v1/health/ready
         env:
           URL: https://consensus-api-j0w8.onrender.com/v1/health/ready
-          ATTEMPTS: 5
-          DELAY: 15
+          ATTEMPTS: 4
+          DELAY: 60
         run: |
           for i in $(seq 1 "$ATTEMPTS"); do
             rc=0; rm -f body.txt
